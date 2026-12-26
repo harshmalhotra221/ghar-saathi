@@ -4,6 +4,9 @@ Values below describe work actually performed. Dates use the UTC calendar date r
 
 | Date | Stage | Model | Effort | Tokens | Codex capability | Why it was useful |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-26 | Understand | GPT-6 | not available | not available | Conversation and requirement elicitation | Captured the owner's answers about household use, daily records, billing, sharing, language, and exclusions. |
-| 2026-12-26 | Plan | GPT-6 | not available | not available | Structured planning and edge-case analysis | Converted the answers into formulas, security boundaries, acceptance criteria, risks, and dated milestones. |
-| 2026-12-26 | Document | GPT-6 | not available | not available | Workspace file editing and Git CLI | Created the product spec, agent rules, milestone plan, evidence log, and first documentation commit. |
+| 2026-12-26 | Understand | 6 Luna | Extra High | not available | Conversation and requirement elicitation | Captured the owner's answers about household use, daily records, billing, sharing, language, and exclusions. |
+| 2026-12-26 | Plan | 6 Luna | Extra High | not available | Structured planning and edge-case analysis | Converted the answers into formulas, security boundaries, acceptance criteria, risks, and dated milestones. |
+| 2026-12-26 | Document | 6 Luna | Extra High | not available | Workspace file editing and Git CLI | Created the product spec, agent rules, milestone plan, evidence log, and first documentation commit. |
+| 2026-12-26 | Plan | 6 Luna | Extra High | not available | Requirements update and edge-case analysis | Applied the owner's confirmed leave, salary, settlement, retention, link-warning, and backup decisions to the plan. |
+| 2026-12-26 | Document | 6 Luna | Extra High | not available | Workspace file editing | Updated the spec, agent rules, and milestones, and kept the planning task free of app code. |
+| 2026-12-26 | Review | 6 Luna | Extra High | not available | Diff and cross-document inspection | Checked that the confirmed decisions, backup requirements, security retention, milestone dates, and evidence fields agree across the updated documents. |
