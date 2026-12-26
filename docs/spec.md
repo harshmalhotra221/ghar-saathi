@@ -1,0 +1,153 @@
+# Ghar Saathi product specification
+
+**Status:** planning baseline, 26 December 2026. No application code has been written.
+
+## Product goal
+
+Ghar Saathi helps one household keep a clear, shared record of regular home services. The owner records attendance, quantities, rates, and advances on one phone. The app shows how each monthly amount was calculated. A helper can review a statement and confirm it or flag an entry for the owner to resolve.
+
+The core promise is **one record both sides can check**.
+
+## Users and operating context
+
+- **Owner:** one person in one household, using one phone in v1. The owner configures helpers and rates, marks daily records, reviews bills, shares statements, and resolves disputes.
+- **Helper:** opens a link in a browser with no install and no login. A helper can view only the statement for the link they received, confirm it, or dispute listed days/advances with a note.
+- The local app works offline after its first successful load. Local records and billing do not require an account or network connection. Statement sharing and dispute submission require a network connection.
+- There is no multi-device sync in v1. Supabase stores only data needed for shared statements and their dispute workflow.
+
+## V1 scope
+
+### Included
+
+- Phone-first React, Vite, and Tailwind app with IndexedDB storage, English and simple Hindi, DD/MM/YYYY display, INR, light and dark themes, and large touch targets.
+- Helper profiles using one of two reusable billing types:
+  - **Attendance:** maid and other attendance-based helpers such as a cook.
+  - **Quantity:** milk, newspaper, and other quantity-based services.
+- Daily records: present, absent, half day, or a quantity (including an explicit zero/no-delivery record), with an optional owner note and an append-only change history.
+- Effective-dated rates, monthly bills, paid-leave allowance, advances, carry-forward credit, and a “Why this amount?” breakdown.
+- A Today screen for expected but unmarked records, open disputes, and completed monthly bills ready for the owner to settle outside the app.
+- A per-helper, per-month shareable statement with a 30-day, revocable link. The helper can confirm the statement or dispute individual days and advances with a note. The owner resolves disputes.
+- A Hindi statement playback control using browser speech synthesis, with visible Hindi text as a fallback.
+
+The first setup path should make a maid profile and a milk profile easy to create. The same attendance and quantity types should support a cook or newspaper profile without introducing a new billing algorithm.
+
+### Out of scope
+
+- Dues, bill reminders, and warranties.
+- Payments or payment processing, chatbot, GPS, face recognition, helper accounts, phone-number collection, or multi-device sync.
+- Automatic cloud backup of the owner's ledger.
+
+## Main user flows
+
+1. **Set up a helper:** choose attendance or quantity type, name, expected service days, and initial rate. Quantity profiles also have a unit such as litres or copies.
+2. **Record today:** mark an expected attendance day as present, absent, or half day; or enter a quantity/explicit no-delivery record. Add an optional note. The app records every later correction in history.
+3. **Review a bill:** select a calendar month, resolve missing expected entries, inspect the calculation and rate periods, and review advance credit. The bill remains a draft while expected entries are missing.
+4. **Share a statement:** generate a snapshot for one helper and one month. Copy the helper link. The helper sees the first name, relevant dates, entries, rates, advances, total, and calculation breakdown; no phone number or private owner notes are included.
+5. **Resolve a dispute:** the helper identifies a day or advance and submits a note. The owner sees the open dispute, reviews the local record, and accepts or rejects it with an owner note. Accepting a dispute requires an owner edit to the local ledger; the edit is audited and the owner publishes an updated statement snapshot or revokes the link.
+6. **Read the statement in Hindi:** show a Hindi text version. If a Hindi browser voice is available, the play control speaks it with browser speech synthesis. If speech is unsupported or unavailable, the Hindi text remains readable and the UI explains that audio is unavailable.
+
+## Domain and billing rules
+
+### Dates and expected records
+
+- The owner configures expected service weekdays per helper. Today treats an expected date with no record as unmarked. An explicit zero/no-delivery quantity is different from a missing record.
+- A monthly bill cannot be finalized while any expected date in that month is unmarked. The owner can correct the schedule if a day was not actually a service day; that correction is recorded.
+- Store service dates as local calendar dates (`YYYY-MM-DD`) rather than converting them through UTC. Display them as DD/MM/YYYY. Calculation uses the calendar month containing each service date, including leap-year February.
+- The owner may correct past entries. Corrections must preserve the old and new value, timestamp, and optional reason in local history.
+
+### Attendance salary
+
+- An attendance helper has a monthly salary rate with an effective-from date. A rate is effective on its selected date and remains active until the next rate change.
+- For a stable rate, the full-month base is the monthly salary. For a rate change inside a month, prorate each calendar date using that date's monthly salary divided by the number of calendar days in that month. This keeps the user's calendar-day deduction rule consistent across month lengths and rate changes.
+- For each unpaid absence, deduct the effective monthly salary for that date divided by the calendar days in that month. A half day has a 0.5-day deduction unless the remaining half day is covered by paid leave. Present days have no deduction.
+- Paid leave is configured per helper, defaults to 2 days per calendar month, and has no rollover under this planning baseline. The owner explicitly marks an absence or half-day portion as paid leave. A full paid absence consumes 1 day; a paid half-day portion consumes 0.5. The app must reject an allocation above the month's configured allowance.
+- The bill explains the base salary by effective rate period, each paid-leave allocation, and each unpaid-day deduction.
+
+### Quantity vendors
+
+- Each quantity record contains a non-negative decimal quantity, a unit, and an optional note. A zero quantity is a real, explicit no-delivery record.
+- Each rate has an effective-from date and a price per unit. A daily charge is quantity multiplied by the rate effective on that date.
+- A rate change applies from its selected date, inclusive. Past rate changes and daily record corrections remain visible in history.
+
+### Advances, carry-forward, and rounding
+
+- An advance is a dated monetary ledger entry. Voiding or correcting it requires an owner reason and an audit record.
+- Apply the month's advances and any previous excess-advance credit against the month's calculated service amount. If the result is below zero, the helper owes ₹0 for that month and the remaining credit carries forward. Do not turn a carried credit into a negative payable amount.
+- Use base-10 decimal arithmetic; do not round daily deductions, rate-period amounts, line items, or the carried credit to whole rupees. Round only the final amount payable to the nearest rupee using half-up rounding. Show the unrounded inputs and the rounded payable clearly in the breakdown.
+- `Why this amount?` must show the rate periods, base amount, present/absent/half-day counts, paid leave used, unpaid deductions, quantity totals and rates where relevant, advances, opening credit, final payable, and closing credit.
+
+## Screens and content
+
+- **Today:** overdue and current expected entries that are unmarked, open disputes, and finalized monthly bills ready to settle outside the app. “Ready to settle” means the bill is complete and available for review; it does not represent a payment or payment status.
+- **Helper ledger:** profile/rate history, expected service days, daily records, advance history, monthly bill history, and corrections.
+- **Bill detail:** a readable calculation breakdown with no hidden rounding at intermediate steps.
+- **Shared statement:** only the selected helper's first name and one month's relevant rows, amounts, rates, advance rows, total, and confirmation/dispute controls. Never include a phone number, another helper's data, or private owner notes.
+- Use English and simple Hindi for the app and shared statement, with an owner-selectable language. Touch targets should be at least 44 CSS pixels high and controls should remain usable at a 320 CSS-pixel viewport width. Light and dark themes must both meet readable contrast.
+
+## Share and data security model
+
+- A share URL is a bearer credential. Use a cryptographically random helper token with at least 256 bits of entropy, show it only when creating/copying the link, store only its hash in Supabase, and enforce expiration and revocation on every request. A link is scoped to exactly one helper and one statement month and expires 30 days after creation.
+- Because there is no login, use a **separate owner management token** for resolve/revoke operations. The owner token is stored only in the owner's IndexedDB and has a different hash from the helper token. The helper token can read, confirm, and submit a dispute; it cannot resolve, edit, or revoke. Anyone who receives/forwards a helper link can act as that helper until the link expires or is revoked; this is an explicit bearer-link limitation.
+- Public browser requests must go through Supabase Edge Functions. The anon role gets no direct select/insert/update access to statement, token, or dispute tables. Edge Functions validate the relevant token, status, expiry, allowed operation, and statement ownership before querying or mutating a row. Responses must use an allowlisted statement DTO and return only the one statement named by the validated token.
+- Use database constraints to keep a dispute's statement and target row within the statement authorized by the token. Replaying a submission must not create duplicate disputes or duplicate owner actions.
+- Do not put a service-role key in the browser bundle, any `VITE_*` variable, IndexedDB, source control, or logs. Store server secrets only in the Supabase project secret store. Environment files must be ignored by Git.
+- Do not log bearer tokens, names, daily records, notes, or financial amounts. Do not add analytics or third-party speech services. Set a restrictive referrer policy on statement pages and avoid sending the link token to unrelated origins.
+- Expiration/revocation must deny both reading and writing immediately from the next server request. The initial link's expiry does not itself delete its remote statement. A remote retention/deletion policy must be set before production deployment (see risks below).
+
+## Testable acceptance criteria
+
+### Local records and offline behavior
+
+- **A1:** After the first successful load, the app shell and locally stored helper records are available offline. Creating/editing records and calculating a bill work without a network connection.
+- **A2:** Creating an attendance helper requires its expected weekdays and initial monthly rate. Creating a quantity helper requires expected weekdays, a unit, and an initial per-unit rate.
+- **A3:** For an expected date, attendance can be set to present, absent, or half day with an optional note. Quantity can be a non-negative decimal, including zero, with an optional note. A missing record remains distinguishable from an explicit zero.
+- **A4:** Editing a record, rate, schedule, or advance creates a timestamped local history item containing the prior and new values. Voiding an advance requires an owner reason.
+- **A5:** Today lists every expected date through today that has no record, every open dispute known locally, and every finalized month bill ready to settle. It does not label a missing entry as absent or zero.
+
+### Billing
+
+- **A6:** A stable monthly salary produces the configured monthly base before deductions. An unpaid full absence deducts `monthly salary / calendar days`; an unpaid half day deducts half of that daily amount. A paid absence causes no deduction, subject to the leave allowance.
+- **A7:** Paid leave defaults to 2 days per calendar month, can be configured, resets at the next calendar month, and cannot exceed its configured amount. Full paid absence uses 1 day and a covered half day uses 0.5.
+- **A8:** A mid-month salary change splits the base and any day-specific absence deduction at the inclusive effective date. A mid-month quantity-rate change uses the old rate before the effective date and the new rate on/after it.
+- **A9:** A quantity bill equals the sum of each explicit daily quantity times the rate effective on that day. A zero entry contributes zero; an unmarked expected day blocks finalization.
+- **A10:** Advances and opening credit are applied before the final payable is rounded. If they exceed the service amount, final payable is ₹0 and the excess is carried to the next bill. Repeated monthly calculations do not silently discard that credit.
+- **A11:** Intermediate amounts are not rounded to whole rupees. The final payable uses nearest-rupee half-up rounding, including exact half-rupee cases. `Why this amount?` exposes every input to the calculation.
+- **A12:** A month with any unmarked expected dates cannot be finalized or shared as a final bill; the UI lists the missing dates. A completed month can be reopened by the owner, with an audit entry.
+
+### Statement and disputes
+
+- **A13:** A generated link reveals only its one helper/month statement: first name, dates, attendance or quantities, effective rates, advances, totals, and breakdown. It does not reveal phone numbers, internal notes, another helper, or the household's other months.
+- **A14:** A helper can confirm the statement or submit a dispute targeted at a displayed day/advance with a note. A helper token cannot resolve a dispute, edit local records, or revoke a link.
+- **A15:** The owner can accept or reject a dispute with a resolution note using the separate owner token. Accepting a dispute requires an audited local ledger edit and a deliberate republish/update or revoke action.
+- **A16:** A helper token is rejected after 30 days or revocation. A token for statement A cannot read or mutate statement B. Token guessing, malformed input, duplicate submission, and unauthorized operation tests return no statement data and do not mutate another statement.
+- **A17:** If a helper submits while offline or the server is unavailable, the UI does not display success; it keeps the note available for an explicit retry and avoids duplicate submission on retry.
+
+### Usability, language, and privacy
+
+- **A18:** All user-facing primary flows are available in English and simple Hindi. Dates display DD/MM/YYYY and money displays as INR.
+- **A19:** The shared statement contains a visible Hindi text version. On a browser with Hindi speech synthesis available, the play control speaks that text in a Hindi voice. Without an available voice, the text remains visible and audio is clearly unavailable.
+- **A20:** Both themes are readable, primary controls meet the 44 CSS-pixel touch target, and the main flows work at 320 CSS-pixel width.
+- **A21:** No payments, chat, GPS, face recognition, helper login, or phone-number collection are present. Supabase service credentials and real household data are absent from the Git repository.
+
+## Edge cases to cover
+
+- 28-, 29-, 30-, and 31-day months; year boundaries; and a rate change on the first or last day of a month.
+- Duplicate effective dates, retroactive rate edits, schedule corrections, and editing an entry after a bill or statement has been produced.
+- Paid-leave allowance exhausted, fractional half-day leave, an absent day explicitly marked paid/unpaid, and a month with no absences.
+- Multiple advances, excess advance credit, later advances that consume existing credit, a voided advance, and a dispute against an advance.
+- Decimal quantities, zero/no delivery, missing quantity, a rate change between deliveries, and invalid negative or non-finite input.
+- Exact half-rupee rounding and carry-forward amounts with fractional rupees.
+- Expired or revoked links, a helper link forwarded to someone else, invalid or cross-statement row identifiers, replayed disputes, service outage during submit, and owner-token loss.
+- Browser speech unsupported, no Hindi voice installed, speech interrupted, and Hindi text fallback.
+- Browser storage cleared, unavailable, or full. The UI must not claim a local write was saved when IndexedDB reports an error.
+
+## Unclear or risky decisions to confirm before implementation
+
+1. **Attendance schedule and missing entries:** this spec requires the owner to configure expected weekdays. Confirm how weekly offs and occasional holidays are represented; the app must not infer an absence from a blank day.
+2. **Paid leave:** this baseline assumes a 2-day monthly allowance with no rollover and owner-selected paid portions. Confirm the reset/rollover policy and whether a half-day can consume 0.5 paid-leave day.
+3. **Mid-month monthly-salary changes:** this baseline prorates the monthly base by calendar day across rate periods. Confirm that this is the intended treatment alongside calendar-day deductions.
+4. **“Ready to settle”:** this baseline means a complete bill is ready for review/off-app settlement; it has no paid/unpaid status because payments are out of scope. Confirm whether a manual “mark settled” status is wanted.
+5. **No-login owner controls:** helper and owner tokens are separate bearer secrets. This permits dispute resolution/revocation without accounts, but owner controls are lost if the local owner token is lost. Confirm that this is acceptable for one-phone v1.
+6. **Remote retention:** expiry blocks access but does not delete Supabase rows. Set an explicit deletion period for statements and disputes before production. A reasonable proposal is delete after the owner has resolved open disputes and 30 days have passed after link expiry.
+7. **Local data loss:** with one device and no cloud backup, clearing browser data or losing the phone can erase the ledger. Manual export/restore is recommended before real use; it is not yet included in the agreed v1 scope.
+8. **Hindi speech:** browser voices vary by operating system and may be missing. The text fallback is guaranteed; audio availability cannot be guaranteed on every phone.

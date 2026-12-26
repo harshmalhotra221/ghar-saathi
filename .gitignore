@@ -1,0 +1,19 @@
+# Local credentials and environment values
+.env
+.env.*
+!.env.example
+
+# Local app outputs
+node_modules/
+dist/
+.vercel/
+coverage/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# OS/editor files
+Thumbs.db
+.DS_Store
+.vscode/
