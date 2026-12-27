@@ -13,3 +13,5 @@ Values below describe work actually performed. Dates use the UTC calendar date r
 | 2026-12-26 | Plan | 6 Luna | Extra High | not available | Structured planning and acceptance-criteria design | Added helper active dates/proration, automatic paid leave with overrides, row-level confirmations, fragment-token handling, CI/PR workflow, a skill/task plan, and week-one cuts. |
 | 2026-12-26 | Document | 6 Luna | Extra High | not available | Workspace file editing | Updated the spec, agent instructions, and milestone plan without creating app code. |
 | 2026-12-26 | Review | 6 Luna | Extra High | not available | Diff and cross-document inspection | Checked acceptance criteria, stage mapping, milestone dates, token handling, and implementation boundaries for consistency. |
+| 2026-12-26 | Plan | 6 Luna | High | not available | Milestone planning and effort calibration | Set High as the default effort and restricted Extra High to security work and hard bugs before starting Milestone 1. |
+| 2026-12-26 | Document | 6 Luna | High | not available | Workspace file editing | Updated the milestone plan to use the requested effort guidance. |
