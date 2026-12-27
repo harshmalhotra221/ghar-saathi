@@ -8,6 +8,7 @@ node_modules/
 dist/
 .vercel/
 coverage/
+.vitest/
 *.log
 *.sqlite
 *.sqlite3

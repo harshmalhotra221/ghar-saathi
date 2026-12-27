@@ -15,3 +15,7 @@ Values below describe work actually performed. Dates use the UTC calendar date r
 | 2026-12-26 | Review | 6 Luna | Extra High | not available | Diff and cross-document inspection | Checked acceptance criteria, stage mapping, milestone dates, token handling, and implementation boundaries for consistency. |
 | 2026-12-26 | Plan | 6 Luna | High | not available | Milestone planning and effort calibration | Set High as the default effort and restricted Extra High to security work and hard bugs before starting Milestone 1. |
 | 2026-12-26 | Document | 6 Luna | High | not available | Workspace file editing | Updated the milestone plan to use the requested effort guidance. |
+| 2026-12-27 | Build | 6 Luna | High | not available | Vite scaffolding and workspace editing | Created the React/TypeScript Vite shell and added Tailwind, a smoke-test setup, and product-specific shell content. |
+| 2026-12-27 | Automate | 6 Luna | High | not available | GitHub Actions workflow authoring | Added CI for install, test, lint, and build checks on main, milestone branches, and pull requests. |
+| 2026-12-27 | Test | 6 Luna | High | not available | Windows terminal execution with `npm.cmd` | `npm.cmd test` passed 1 test; `npm.cmd run lint` and `npm.cmd run build` completed successfully. |
+| 2026-12-27 | Document | 6 Luna | High | not available | Skill creation and validation | Created the project-local milestone PR review skill and validated it with the skill-creator `quick_validate.py` script. |
