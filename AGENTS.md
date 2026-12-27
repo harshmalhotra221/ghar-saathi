@@ -2,7 +2,7 @@
 
 ## Current task boundary
 
-The current task is planning-only. Do not create application source code until the owner asks to begin implementation. The product baseline is in `docs/spec.md`; milestone dates are in `docs/milestones.md`.
+Implementation starts at Milestone 1 (27 December 2026–1 January 2027). Until Milestone 1 begins, make planning/documentation changes only; no app code is part of the current task. The product baseline is in `docs/spec.md`; milestone dates and delivery workflow are in `docs/milestones.md`.
 
 ## Coding rules for future implementation
 
@@ -14,6 +14,9 @@ The current task is planning-only. Do not create application source code until t
 - Keep the calculation breakdown derived from the same calculation result used for the bill. Do not duplicate formulas in components or statement rendering.
 - Record corrections and rate changes as history; do not silently overwrite the only record of an earlier value.
 - Include passphrase-protected, versioned JSON export/import in v1. Import must validate and preview before replacing local data; never silently merge or partially restore.
+- Each helper has an inclusive start date and optional inclusive end date. Attendance base salary includes only active calendar dates, each prorated as effective monthly salary divided by that month's calendar days. Expected attendance/quantity entries exist only on scheduled dates inside the active range; an entirely inactive month has no bill.
+- Allocate paid leave automatically by date across absences: full day 1, half day 0.5, with no rollover. Owner overrides are explicit paid-leave amounts in 0.5-day increments; validate total usage against the allowance and recalculate non-overridden absences in date order.
+- “Mark as usual” fills only today's unmarked, expected, active entries. Attendance becomes Present; quantity copies the latest explicit value for the same weekday, falling back to the latest prior value. Do not overwrite. Make all eligible entries in one tap, show skips, preserve an undo, and record the action in history.
 
 ## Billing and data rules
 
@@ -28,7 +31,9 @@ The current task is planning-only. Do not create application source code until t
 - Supabase is only for the share-statement workflow and dispute records. Never sync the complete local household ledger.
 - All public share requests go through Edge Functions. Enable RLS and deny direct anonymous table access. Do not rely on the client to scope a statement query.
 - Generate independent cryptographically random helper and owner tokens with at least 256 bits of entropy. Persist only token hashes in Supabase; keep the owner token only in the owner's IndexedDB. The helper token permits statement read, confirmation, and dispute submission only. The owner token permits owner-only dispute resolution and link revocation only.
+- Put the helper token in the URL fragment (`#t=...`), never the path or query. Read it once on load, remove it from the visible URL immediately with `history.replaceState`, and send it only in an HTTPS request body. Use a restrictive referrer policy; do not include third-party scripts, analytics, or logging that can capture the fragment.
 - In every function, verify token hash, operation, expiry/revocation, statement ID, and any day/advance target before reading or writing. Scope all statements and child rows to the statement ID resolved from the token. Add database constraints that prevent a dispute from targeting a row from a different statement. Make retries idempotent.
+- Give every displayed day/quantity row and advance its own confirmation state. A republish compares content: reset only changed row confirmations and the overall confirmation, keep unchanged row confirmations, and preserve prior responses in history.
 - Keep service-role credentials only in Supabase server-side secrets. Never expose service-role credentials to the client or place any secret in a `VITE_*` variable. Browser-visible project configuration is still not to be committed under this project's “never commit keys” rule.
 - Do not log tokens, names, notes, quantities, or financial values. Do not add analytics or third-party speech services. Use a restrictive referrer policy and avoid loading statement URLs from unrelated origins.
 - Expiry and revocation must be checked server-side on every read and write. Delete remote statement, token metadata, and dispute records 30 days after whichever happens first: expiry or revocation. Sync disputes locally while the link is active and surface the cleanup deadline.
@@ -47,14 +52,17 @@ The current task is planning-only. Do not create application source code until t
 ## Testing and verification
 
 - On Windows, run project commands with `npm.cmd`; do not substitute `npm` or shell-specific aliases.
+- Add GitHub Actions CI during Milestone 1 as soon as the real package scripts exist. Keep the workflow limited to commands declared in `package.json`; verify the same checks locally with `npm.cmd`.
 - Do not add or run tests, builds, or dependency installation during a planning-only task. For implementation tasks, first inspect the actual `package.json` scripts and use the project's existing commands; do not invent script names.
-- When implementation is authorized, add tests for billing calculations and edge cases, IndexedDB schema/persistence and offline use, JSON backup encrypt/decrypt, wrong passphrase, tampered/unsupported data, atomic restore failure, statement DTO privacy, helper/owner token permissions, RLS/Edge Function cross-statement isolation, expiry/revocation/retention cleanup, dispute retries, and the Hindi speech fallback.
+- When implementation starts at Milestone 1, add tests for billing calculations and edge cases, start/end date proration, automatic and overridden leave, IndexedDB schema/persistence and offline use, JSON backup encrypt/decrypt, wrong passphrase, tampered/unsupported data, atomic restore failure, statement DTO privacy, helper/owner token permissions, URL-fragment handling, RLS/Edge Function cross-statement isolation, expiry/revocation/retention cleanup, independent advance confirmations, republish reset behavior, mark-as-usual/undo, dispute retries, and the Hindi speech fallback.
 - Before reporting implementation as complete, run the relevant tests and production build using `npm.cmd`, and report the exact commands/results. Do not claim a test passed if it was not run.
 - For any Supabase security change, verify that an unauthenticated direct table request is denied and that a token for one statement cannot access or mutate another statement.
 
 ## Git and evidence
 
 - Keep commits focused. Use a short conventional subject such as `docs: define helper ledger scope` or `feat: add monthly attendance billing`.
+- Use one milestone branch and one pull request per milestone. Branch from the latest `main` with a descriptive name such as `milestone-1-offline-billing`; request `@codex review` on every PR, address findings, and merge before starting a branch for the next milestone. Do not push milestone work directly to `main`.
+- Deploy the static Vercel skeleton by 1 January 2027 and add CI early in Milestone 1. Do not include deployment secrets in source control.
 - Before committing, inspect the staged file list and confirm it contains no `.env`, token, key, generated local database, or real household data.
 - Confirm no JSON backup file is staged; an encrypted backup remains sensitive and must not be committed.
 - Never commit keys, even if a key is described as public. Keep local secrets outside version control.
