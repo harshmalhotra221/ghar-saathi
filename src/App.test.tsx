@@ -54,6 +54,22 @@ describe('Ghar Saathi maid setup', () => {
     expect(screen.getByRole('button', { name: 'डार्क थीम' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('opens Attendance after loading an existing maid', async () => {
+    const openRepository = repositoryFactory()
+    const firstRender = render(<App today="2027-01-31" repositoryFactory={openRepository} />)
+    await screen.findByRole('heading', { name: 'Set up your maid' })
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Asha' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-01-01' } })
+    fireEvent.change(screen.getByLabelText('Salary effective from'), { target: { value: '2027-01-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save maid details' }))
+    await screen.findByText('Saved on this device')
+    firstRender.unmount()
+
+    render(<App today="2027-01-31" repositoryFactory={openRepository} />)
+    expect(await screen.findByRole('heading', { name: 'Attendance' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Attendance' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('shows a save failure when an IndexedDB write rejects', async () => {
     const failingRepository = {
       listHelpers: async () => [],

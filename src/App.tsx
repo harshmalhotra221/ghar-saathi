@@ -135,6 +135,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
           ])
           if (!live) return
           setHelper(loadedHelper)
+          setScreen('attendance')
           setRates(loadedRates)
           setAttendance(loadedAttendance)
           setAdvances(loadedAdvances)
