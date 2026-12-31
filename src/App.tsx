@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  type AdvanceRecord,
   createLedgerRepository,
   type AttendanceRecord,
   type HelperProfile,
@@ -7,6 +8,7 @@ import {
   type SalaryRateRecord,
 } from './data/ledgerRepository'
 import { message, type Language } from './i18n'
+import AdvancesScreen from './screens/AdvancesScreen'
 
 type Screen = 'maid' | 'attendance' | 'advances' | 'bill'
 type AppProps = { today?: string; repositoryFactory?: () => Promise<LedgerRepository> }
@@ -56,6 +58,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   const [helper, setHelper] = useState<HelperProfile | null>(null)
   const [rates, setRates] = useState<SalaryRateRecord[]>([])
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
+  const [advances, setAdvances] = useState<AdvanceRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [saveError, setSaveError] = useState(false)
@@ -88,14 +91,16 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
         const profiles = await opened.listHelpers()
         const loadedHelper = profiles[0] ?? null
         if (loadedHelper) {
-          const [loadedRates, loadedAttendance] = await Promise.all([
+          const [loadedRates, loadedAttendance, loadedAdvances] = await Promise.all([
             opened.listSalaryRates(loadedHelper.id),
             opened.listAttendance(loadedHelper.id),
+            opened.listAdvances(loadedHelper.id),
           ])
           if (!live) return
           setHelper(loadedHelper)
           setRates(loadedRates)
           setAttendance(loadedAttendance)
+          setAdvances(loadedAdvances)
           setFirstName(loadedHelper.name)
           setStartDate(loadedHelper.startDate)
           setEndDate(loadedHelper.endDate ?? '')
@@ -248,6 +253,40 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
     }
   }
 
+  async function addAdvance(amountValue: string, date: string, note: string) {
+    if (!repository || !helper || money(amountValue) <= 0 || !date) { setNotice(t('required')); return }
+    const record: AdvanceRecord = {
+      id: `advance:${helper.id}:${crypto.randomUUID()}`,
+      helperId: helper.id,
+      date,
+      amount: amountValue.trim(),
+      ...(note.trim() ? { note: note.trim() } : {}),
+      updatedAt: new Date().toISOString(),
+    }
+    setSaveError(false)
+    setNotice('')
+    try {
+      await repository.putAdvance(record)
+      setAdvances((current) => [...current, record].sort((a, b) => a.date.localeCompare(b.date)))
+      setNotice(t('saved'))
+    } catch {
+      setSaveError(true)
+    }
+  }
+
+  async function voidAdvance(record: AdvanceRecord, reason: string) {
+    if (!repository || !helper || record.voidedAt) return
+    const updated: AdvanceRecord = { ...record, voidedAt: new Date().toISOString(), voidReason: reason.trim(), updatedAt: new Date().toISOString() }
+    setSaveError(false)
+    try {
+      await repository.putAdvance(updated)
+      setAdvances((current) => current.map((item) => item.id === record.id ? updated : item))
+      setNotice(t('saved'))
+    } catch {
+      setSaveError(true)
+    }
+  }
+
   if (loading && !repository) {
     return <main className={`app-shell ${dark ? 'dark' : ''}`}><p className="status-card" role="status">{t('loading')}</p></main>
   }
@@ -374,8 +413,8 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
               </section>
             </section>
           )}
-          {screen === 'advances' && helper && <section aria-live="polite"><p className="eyebrow">{t('advances')}</p><h1>{t('advances')}</h1></section>}
-          {screen === 'bill' && helper && <section aria-live="polite"><p className="eyebrow">{t('bill')}</p><h1>{t('bill')}</h1></section>}
+          {screen === 'advances' && helper && <AdvancesScreen helper={helper} advances={advances} today={today} onAdd={addAdvance} onVoid={voidAdvance} t={t} notice={notice} saveError={saveError} formatDate={(date) => formatDate(date, language)} />}
+          {screen === 'bill' && helper && <section><p className="eyebrow">{t('bill')}</p><h1>{t('billTitle')}</h1><p className="quiet-copy">{helper.name}</p></section>}
         </main>
         <footer className="app-footer"><span>One record both sides can check.</span><span>INR · DD/MM/YYYY</span></footer>
       </div>

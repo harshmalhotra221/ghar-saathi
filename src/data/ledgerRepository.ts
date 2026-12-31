@@ -38,6 +38,7 @@ export interface AdvanceRecord {
   amount: string
   note?: string
   voidedAt?: string
+  voidReason?: string
   updatedAt: string
 }
 

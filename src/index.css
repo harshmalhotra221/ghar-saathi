@@ -117,6 +117,65 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .dark .status-button.active { border-color: #3f9b69; background: #224631; color: #c0f0ce; }
 .text-button { min-height: 44px; margin-top: 8px; padding: 0 10px; border: 0; background: transparent; color: #126d47; font-weight: 750; text-decoration: underline; }
 .dark .text-button { color: #a6e1ba; }
+.advance-history { margin-top: 24px; }
+.advance-history h2 { margin: 0; font-size: 17px; }
+.advance-list { margin: 10px 0 0; padding: 0; list-style: none; }
+.advance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 0; border-bottom: 1px solid #e3ebe4; }
+.dark .advance-row { border-color: #2d3c37; }
+.advance-row.voided { opacity: .7; }
+.advance-row-main { display: grid; min-width: 0; gap: 3px; }
+.advance-row-main strong { color: #205e40; font-size: 16px; }
+.dark .advance-row-main strong { color: #b5e8c5; }
+.advance-row-main span { color: #728077; font-size: 12px; overflow-wrap: anywhere; }
+.dark .advance-row-main span { color: #a1b1a8; }
+.advance-row-main .advance-note { font-size: 13px; }
+.advance-row-main .advance-state { color: #9a443a; font-weight: 700; }
+.dark .advance-row-main .advance-state { color: #ffafa4; }
+.advance-row .text-button { flex: 0 0 auto; }
+.void-panel { width: min(100%, 300px); }
+.void-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.void-actions .secondary-button { min-height: 44px; }
+.void-actions .text-button { margin: 0; }
+.void-trigger { margin: 0; }
+.bill-month-picker { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 4px; }
+.bill-month-label { flex: 1; color: inherit; font-size: 17px; font-weight: 750; text-align: center; }
+.bill-status { margin: 0 0 12px; font-size: 13px; font-weight: 750; }
+.draft-status { color: #8b5c12; }
+.dark .draft-status { color: #f1cb7c; }
+.complete-status { color: #176744; }
+.dark .complete-status { color: #a9e3bb; }
+.missing-date-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
+.missing-date-button { width: 100%; min-height: 46px; padding: 7px 10px; border: 1px solid #dfc78d; border-radius: 11px; background: #fff9e9; color: #72520f; font-weight: 700; }
+.dark .missing-date-button { border-color: #62502b; background: #342d1e; color: #f1d48f; }
+.bill-total { display: grid; gap: 5px; }
+.bill-total > span { color: #6d7d72; font-size: 13px; font-weight: 650; }
+.dark .bill-total > span { color: #a3b3a9; }
+.bill-total > strong { color: #145e3c; font-size: clamp(29px, 8vw, 40px); letter-spacing: -.04em; }
+.dark .bill-total > strong { color: #b7edc7; }
+.breakdown-card { padding: 0; overflow: hidden; }
+.breakdown-card > summary { display: flex; min-height: 54px; align-items: center; justify-content: space-between; padding: 0 17px; color: #176242; font-weight: 800; cursor: pointer; list-style-position: inside; }
+.dark .breakdown-card > summary { color: #b6e8c5; }
+.breakdown-content { padding: 0 17px 17px; }
+.bill-line { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid #e7eee8; color: #617468; font-size: 13px; }
+.dark .bill-line { border-color: #2d3c37; color: #b0bfb5; }
+.bill-line strong { color: #20352d; text-align: right; overflow-wrap: anywhere; }
+.dark .bill-line strong { color: #e2eee6; }
+.bill-line-final { font-size: 15px; font-weight: 750; }
+.bill-line-final strong { color: #176242; }
+.dark .bill-line-final strong { color: #b6e8c5; }
+.breakdown-section { padding: 13px 0 5px; }
+.breakdown-section h2 { margin: 0 0 7px; font-size: 14px; }
+.rate-period-list, .leave-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.rate-period-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; color: #64766a; font-size: 12px; }
+.dark .rate-period-list li { color: #acbbb1; }
+.rate-period-list strong { color: #2c4638; text-align: right; }
+.dark .rate-period-list strong { color: #d1e3d6; }
+.leave-list li { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 9px 0; border-bottom: 1px solid #e7eee8; color: #64766a; font-size: 12px; }
+.dark .leave-list li { border-color: #2d3c37; color: #acbbb1; }
+.leave-list li strong { grid-column: 1 / -1; color: #2c4638; }
+.dark .leave-list li strong { color: #d1e3d6; }
+.rounding-note { margin: 13px 0 0; color: #718077; font-size: 12px; line-height: 1.45; }
+.dark .rounding-note { color: #a3b3a9; }
 
 @media (min-width: 620px) {
   .app-frame { padding-right: 26px; padding-left: 26px; }
