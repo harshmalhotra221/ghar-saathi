@@ -48,4 +48,25 @@ describe('Ghar Saathi maid setup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save maid details' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save.')
   })
+
+  it('marks one calendar day in one tap and supports undo for mark today as usual', async () => {
+    render(<App today="2027-01-05" repositoryFactory={repositoryFactory()} />)
+    await screen.findByRole('heading', { name: 'Set up your maid' })
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Asha' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-01-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save maid details' }))
+    await screen.findByText('Saved on this device')
+    fireEvent.click(screen.getByRole('button', { name: 'Attendance' }))
+
+    fireEvent.click(await screen.findByRole('gridcell', { name: '04/01/2027, Unmarked' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Absent' }))
+    expect(await screen.findByRole('gridcell', { name: '04/01/2027, Absent' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Absent' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark today as usual' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Today marked present.')
+    expect(screen.getByRole('gridcell', { name: '05/01/2027, Present' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('gridcell', { name: '05/01/2027, Unmarked' })).toBeInTheDocument()
+  })
 })

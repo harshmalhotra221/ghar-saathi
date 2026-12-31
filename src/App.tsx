@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createLedgerRepository, type HelperProfile, type LedgerRepository, type SalaryRateRecord } from './data/ledgerRepository'
+import {
+  createLedgerRepository,
+  type AttendanceRecord,
+  type HelperProfile,
+  type LedgerRepository,
+  type SalaryRateRecord,
+} from './data/ledgerRepository'
 import { message, type Language } from './i18n'
 
 type Screen = 'maid' | 'attendance' | 'advances' | 'bill'
@@ -18,6 +24,28 @@ function localToday(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
+function monthDates(month: string): string[] {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  return Array.from({ length: count }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`)
+}
+
+function dateWeekday(date: string): number {
+  return new Date(`${date}T00:00:00.000Z`).getUTCDay() || 7
+}
+
+function shiftMonth(month: string, offset: number): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const moved = new Date(Date.UTC(year, monthNumber - 1 + offset, 1))
+  return `${moved.getUTCFullYear()}-${String(moved.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+function formatDate(date: string, language: Language): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat(language === 'hi' ? 'hi-IN' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    .format(new Date(year, month - 1, day))
+}
+
 function money(value: string): number {
   const number = Number(value)
   return Number.isFinite(number) && number >= 0 ? number : 0
@@ -26,6 +54,8 @@ function money(value: string): number {
 function App({ today = localToday(), repositoryFactory = openRepository }: AppProps) {
   const [repository, setRepository] = useState<LedgerRepository | null>(null)
   const [helper, setHelper] = useState<HelperProfile | null>(null)
+  const [rates, setRates] = useState<SalaryRateRecord[]>([])
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [saveError, setSaveError] = useState(false)
@@ -40,6 +70,9 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   const [monthlySalary, setMonthlySalary] = useState('6000')
   const [effectiveFrom, setEffectiveFrom] = useState(today)
   const [paidLeave, setPaidLeave] = useState('2')
+  const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7))
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [attendanceUndo, setAttendanceUndo] = useState<{ id: string; updatedAt: string } | null>(null)
 
   const t = (key: Parameters<typeof message>[1]) => message(language, key)
 
@@ -55,9 +88,14 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
         const profiles = await opened.listHelpers()
         const loadedHelper = profiles[0] ?? null
         if (loadedHelper) {
-          const [loadedRates] = await Promise.all([opened.listSalaryRates(loadedHelper.id)])
+          const [loadedRates, loadedAttendance] = await Promise.all([
+            opened.listSalaryRates(loadedHelper.id),
+            opened.listAttendance(loadedHelper.id),
+          ])
           if (!live) return
           setHelper(loadedHelper)
+          setRates(loadedRates)
+          setAttendance(loadedAttendance)
           setFirstName(loadedHelper.name)
           setStartDate(loadedHelper.startDate)
           setEndDate(loadedHelper.endDate ?? '')
@@ -144,6 +182,72 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
       : [...current, value])
   }
 
+  function isActiveDate(date: string): boolean {
+    return Boolean(helper && date >= helper.startDate && (!helper.endDate || date <= helper.endDate))
+  }
+
+  function isExpectedDate(date: string): boolean {
+    return Boolean(helper && isActiveDate(date) && helper.serviceWeekdays.includes(dateWeekday(date)))
+  }
+
+  function attendanceFor(date: string): AttendanceRecord | undefined {
+    return attendance.find((record) => record.helperId === helper?.id && record.date === date)
+  }
+
+  async function setDayStatus(date: string, status: AttendanceRecord['status']) {
+    if (!repository || !helper || !isExpectedDate(date)) return
+    setSaveError(false)
+    setNotice('')
+    const record: AttendanceRecord = {
+      id: `${helper.id}:${date}`,
+      helperId: helper.id,
+      date,
+      status,
+      updatedAt: new Date().toISOString(),
+    }
+    try {
+      await repository.putAttendance(record)
+      setAttendance((current) => [...current.filter((item) => item.id !== record.id), record].sort((a, b) => a.date.localeCompare(b.date)))
+      setAttendanceUndo(null)
+    } catch {
+      setSaveError(true)
+    }
+  }
+
+  async function markTodayAsUsual() {
+    if (!repository || !helper || !isExpectedDate(today) || attendanceFor(today)) {
+      setNotice(t('noUsual'))
+      return
+    }
+    const record: AttendanceRecord = {
+      id: `${helper.id}:${today}`,
+      helperId: helper.id,
+      date: today,
+      status: 'present',
+      updatedAt: new Date().toISOString(),
+    }
+    try {
+      await repository.putAttendance(record)
+      setAttendance((current) => [...current, record].sort((a, b) => a.date.localeCompare(b.date)))
+      setAttendanceUndo({ id: record.id, updatedAt: record.updatedAt })
+      setNotice(t('markedToday'))
+    } catch {
+      setSaveError(true)
+    }
+  }
+
+  async function undoMarkToday() {
+    if (!repository || !attendanceUndo) return
+    try {
+      const deleted = await repository.deleteAttendanceIfCurrent(attendanceUndo.id, attendanceUndo.updatedAt, 'Undo mark today as usual')
+      if (deleted) setAttendance((current) => current.filter((record) => record.id !== attendanceUndo.id))
+      setAttendanceUndo(null)
+      setNotice(t('undone'))
+    } catch {
+      setSaveError(true)
+    }
+  }
+
   if (loading && !repository) {
     return <main className={`app-shell ${dark ? 'dark' : ''}`}><p className="status-card" role="status">{t('loading')}</p></main>
   }
@@ -224,12 +328,54 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
                 {saveError && <p className="inline-notice error" role="alert">{t('saveFailed')}</p>}
                 <button className="primary-button" type="submit" disabled={loading}>{loading ? t('saving') : t('save')}</button>
               </form>
+              {helper && rates.length > 0 && <section className="rate-history" aria-label="Salary history">
+                <h2>{language === 'hi' ? 'तनख़्वाह का इतिहास' : 'Salary history'}</h2>
+                <ul>{rates.map((rate) => <li key={rate.id}><strong>₹{rate.monthlySalary}</strong><span>{formatDate(rate.effectiveFrom, language)}</span></li>)}</ul>
+              </section>}
             </section>
           )}
-          {screen !== 'maid' && helper && (
-            <section aria-live="polite"><p className="eyebrow">{t(screen)}</p><h1>{t(screen)}</h1>
-              <p className="intro-copy">{t('setupIntro')}</p></section>
+          {screen === 'attendance' && helper && (
+            <section aria-labelledby="attendance-heading">
+              <p className="eyebrow">{t('attendance')}</p>
+              <div className="section-heading-row"><h1 id="attendance-heading">{t('attendance')}</h1>
+                <button className="secondary-button" type="button" onClick={() => void markTodayAsUsual()}>{t('usualToday')}</button></div>
+              <div className="month-toolbar">
+                <button className="icon-button" type="button" aria-label={t('previousMonth')} onClick={() => { const month = shiftMonth(selectedMonth, -1); setSelectedMonth(month); setSelectedDate(`${month}-01`) }}>‹</button>
+                <strong>{new Intl.DateTimeFormat(language === 'hi' ? 'hi-IN' : 'en-GB', { month: 'long', year: 'numeric' }).format(new Date(Number(selectedMonth.slice(0, 4)), Number(selectedMonth.slice(5, 7)) - 1, 1))}</strong>
+                <button className="icon-button" type="button" aria-label={t('nextMonth')} onClick={() => { const month = shiftMonth(selectedMonth, 1); setSelectedMonth(month); setSelectedDate(`${month}-01`) }}>›</button>
+              </div>
+              <div className="calendar-weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day.value}>{t(day.key)}</span>)}</div>
+              <div className="calendar-grid" role="grid" aria-label={t('attendance')}>
+                {Array.from({ length: dateWeekday(`${selectedMonth}-01`) - 1 }, (_, index) => <span key={`blank-${index}`} aria-hidden="true" />)}
+                {monthDates(selectedMonth).map((date) => {
+                  const record = attendanceFor(date)
+                  const expected = isExpectedDate(date)
+                  const label = record ? t(record.status === 'present' ? 'present' : record.status === 'absent' ? 'absent' : 'halfDay') : expected ? t('unmarked') : ''
+                  const mark = record ? (record.status === 'present' ? '✓' : record.status === 'absent' ? '−' : '½') : expected ? '·' : ''
+                  return <button key={date} type="button" role="gridcell" aria-selected={selectedDate === date}
+                    aria-label={`${formatDate(date, language)}${label ? `, ${label}` : ''}${expected ? '' : `, ${t('notExpected')}`}`}
+                    className={`calendar-day ${record ? `marked ${record.status}` : ''} ${expected ? 'expected' : 'not-expected'} ${selectedDate === date ? 'selected' : ''}`}
+                    onClick={() => setSelectedDate(date)}>
+                    <span className="calendar-day-number">{Number(date.slice(-2))}</span>
+                    {expected && <span className="calendar-day-status" aria-hidden="true">{mark}</span>}
+                  </button>
+                })}
+              </div>
+              <section className="selected-day-card" aria-labelledby="selected-day-heading">
+                <h2 id="selected-day-heading">{formatDate(selectedDate, language)}</h2>
+                {isExpectedDate(selectedDate) ? <div className="status-actions">
+                  {(['present', 'absent', 'half-day'] as const).map((status) => <button key={status} type="button"
+                    className={attendanceFor(selectedDate)?.status === status ? 'status-button active' : 'status-button'}
+                    aria-pressed={attendanceFor(selectedDate)?.status === status} onClick={() => void setDayStatus(selectedDate, status)}>{t(status === 'half-day' ? 'halfDay' : status)}</button>)}
+                </div> : <p className="quiet-copy">{t('notExpected')}</p>}
+                {notice && <p className="inline-notice" role="status">{notice}</p>}
+                {saveError && <p className="inline-notice error" role="alert">{t('saveFailed')}</p>}
+                {attendanceUndo && attendanceUndo.id === `${helper.id}:${today}` && <button className="text-button" type="button" onClick={() => void undoMarkToday()}>{t('undo')}</button>}
+              </section>
+            </section>
           )}
+          {screen === 'advances' && helper && <section aria-live="polite"><p className="eyebrow">{t('advances')}</p><h1>{t('advances')}</h1></section>}
+          {screen === 'bill' && helper && <section aria-live="polite"><p className="eyebrow">{t('bill')}</p><h1>{t('bill')}</h1></section>}
         </main>
         <footer className="app-footer"><span>One record both sides can check.</span><span>INR · DD/MM/YYYY</span></footer>
       </div>
