@@ -22,6 +22,30 @@ const WEEKDAYS = [
 ] as const
 
 const openRepository = () => createLedgerRepository()
+const UI_PREFERENCES_KEY = 'ghar-saathi-ui-preferences'
+type UiPreferences = { language: Language; dark: boolean }
+
+function readUiPreferences(): UiPreferences {
+  try {
+    const stored = window.localStorage.getItem(UI_PREFERENCES_KEY)
+    if (!stored) return { language: 'en', dark: false }
+    const value: unknown = JSON.parse(stored)
+    if (typeof value !== 'object' || value === null) return { language: 'en', dark: false }
+    const preferences = value as Record<string, unknown>
+    return { language: preferences.language === 'hi' ? 'hi' : 'en', dark: preferences.dark === true }
+  } catch {
+    return { language: 'en', dark: false }
+  }
+}
+
+function writeUiPreferences(preferences: UiPreferences): boolean {
+  try {
+    window.localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(preferences))
+    return true
+  } catch {
+    return false
+  }
+}
 
 function localToday(): string {
   const now = new Date()
@@ -65,8 +89,9 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   const [loadError, setLoadError] = useState(false)
   const [saveError, setSaveError] = useState(false)
   const [notice, setNotice] = useState('')
-  const [language, setLanguage] = useState<Language>('en')
-  const [dark, setDark] = useState(false)
+  const [preferences, setPreferences] = useState<UiPreferences>(readUiPreferences)
+  const [preferenceError, setPreferenceError] = useState(false)
+  const { language, dark } = preferences
   const [screen, setScreen] = useState<Screen>('maid')
   const [firstName, setFirstName] = useState('')
   const [startDate, setStartDate] = useState(today)
@@ -81,6 +106,15 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
 
   const t = (key: Parameters<typeof message>[1]) => message(language, key)
+
+  function updatePreferences(next: UiPreferences) {
+    if (!writeUiPreferences(next)) {
+      setPreferenceError(true)
+      return
+    }
+    setPreferences(next)
+    setPreferenceError(false)
+  }
 
   useEffect(() => {
     let live = true
@@ -367,10 +401,10 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
           <div className="top-actions">
             <span className="offline-pill"><span className="status-dot" />{t('offline')}</span>
             <div className="segmented" aria-label={t('language')}>
-              <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
-              <button type="button" aria-pressed={language === 'hi'} onClick={() => setLanguage('hi')}>हि</button>
+              <button type="button" aria-pressed={language === 'en'} onClick={() => updatePreferences({ ...preferences, language: 'en' })}>EN</button>
+              <button type="button" aria-pressed={language === 'hi'} onClick={() => updatePreferences({ ...preferences, language: 'hi' })}>हि</button>
             </div>
-            <button type="button" className="icon-button" aria-pressed={dark} aria-label={t('theme')} onClick={() => setDark((value) => !value)}>
+            <button type="button" className="icon-button" aria-pressed={dark} aria-label={t('theme')} onClick={() => updatePreferences({ ...preferences, dark: !dark })}>
               {dark ? '☀' : '☾'}
             </button>
           </div>
@@ -388,6 +422,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
         )}
 
         <main className="main-content">
+          {preferenceError && <p className="inline-notice error" role="alert">{t('settingsSaveFailed')}</p>}
           {screen === 'maid' && (
             <section aria-labelledby="maid-heading">
               <p className="eyebrow">{t('maid')}</p>

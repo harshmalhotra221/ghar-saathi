@@ -13,7 +13,10 @@ function repositoryFactory() {
   return () => createLedgerRepository({ factory, databaseName, createId: () => `event-${databaseNumber}-${++eventNumber}` })
 }
 
-beforeEach(() => { databaseNumber = 0 })
+beforeEach(() => {
+  databaseNumber = 0
+  localStorage.clear()
+})
 
 describe('Ghar Saathi maid setup', () => {
   it('shows the empty state, saves the first maid, and reports committed local storage', async () => {
@@ -34,6 +37,21 @@ describe('Ghar Saathi maid setup', () => {
   it('shows a loading failure instead of claiming the local ledger opened', async () => {
     render(<App today="2027-01-31" repositoryFactory={async () => { throw new Error('not available') }} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not open local records.')
+  })
+
+  it('persists the selected language and theme when the app reloads', async () => {
+    const openRepository = repositoryFactory()
+    const firstRender = render(<App today="2027-01-31" repositoryFactory={openRepository} />)
+    await screen.findByRole('heading', { name: 'Set up your maid' })
+    fireEvent.click(screen.getByRole('button', { name: 'हि' }))
+    fireEvent.click(screen.getByRole('button', { name: 'डार्क थीम' }))
+    expect(firstRender.container.querySelector('.app-shell')).toHaveClass('dark')
+    firstRender.unmount()
+
+    const secondRender = render(<App today="2027-01-31" repositoryFactory={openRepository} />)
+    expect(await screen.findByRole('heading', { name: 'मददगार की जानकारी' })).toBeInTheDocument()
+    expect(secondRender.container.querySelector('.app-shell')).toHaveClass('dark')
+    expect(screen.getByRole('button', { name: 'डार्क थीम' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows a save failure when an IndexedDB write rejects', async () => {
