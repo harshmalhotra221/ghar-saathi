@@ -8,8 +8,8 @@ type AdvancesScreenProps = {
   helper: HelperProfile
   advances: AdvanceRecord[]
   today: string
-  onAdd: (amount: string, date: string, note: string) => Promise<void>
-  onVoid: (record: AdvanceRecord, reason: string) => Promise<void>
+  onAdd: (amount: string, date: string, note: string) => Promise<boolean>
+  onVoid: (record: AdvanceRecord, reason: string) => Promise<boolean>
   t: Translate
   notice: string
   saveError: boolean
@@ -18,7 +18,7 @@ type AdvancesScreenProps = {
 
 export default function AdvancesScreen({ helper, advances, today, onAdd, onVoid, t, notice, saveError, formatDate }: AdvancesScreenProps) {
   const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(today < helper.startDate ? helper.startDate : helper.endDate && today > helper.endDate ? helper.endDate : today)
   const [note, setNote] = useState('')
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [voidReason, setVoidReason] = useState('')
@@ -29,9 +29,11 @@ export default function AdvancesScreen({ helper, advances, today, onAdd, onVoid,
     event.preventDefault()
     setSaving(true)
     try {
-      await onAdd(amount, date, note)
-      setAmount('')
-      setNote('')
+      const saved = await onAdd(amount, date, note)
+      if (saved) {
+        setAmount('')
+        setNote('')
+      }
     } finally {
       setSaving(false)
     }
@@ -41,9 +43,11 @@ export default function AdvancesScreen({ helper, advances, today, onAdd, onVoid,
     if (!voidReason.trim()) return
     setSaving(true)
     try {
-      await onVoid(record, voidReason)
-      setVoidingId(null)
-      setVoidReason('')
+      const saved = await onVoid(record, voidReason)
+      if (saved) {
+        setVoidingId(null)
+        setVoidReason('')
+      }
     } finally {
       setSaving(false)
     }
@@ -58,7 +62,7 @@ export default function AdvancesScreen({ helper, advances, today, onAdd, onVoid,
         <input id="advance-amount" className="field-control" type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required />
         <div className="field-grid">
           <div><label className="field-label" htmlFor="advance-date">{t('advanceDate')}</label>
-            <input id="advance-date" className="field-control" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></div>
+            <input id="advance-date" className="field-control" type="date" min={helper.startDate} max={helper.endDate} value={date} onChange={(event) => setDate(event.target.value)} required /></div>
           <div><label className="field-label" htmlFor="advance-note">{t('noteOptional')}</label>
             <input id="advance-note" className="field-control" value={note} onChange={(event) => setNote(event.target.value)} maxLength={120} /></div>
         </div>

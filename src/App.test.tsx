@@ -54,6 +54,7 @@ describe('Ghar Saathi maid setup', () => {
     await screen.findByRole('heading', { name: 'Set up your maid' })
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Asha' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-01-01' } })
+    fireEvent.change(screen.getByLabelText('Salary effective from'), { target: { value: '2027-01-01' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save maid details' }))
     await screen.findByText('Saved on this device')
     fireEvent.click(screen.getByRole('button', { name: 'Attendance' }))
@@ -68,5 +69,47 @@ describe('Ghar Saathi maid setup', () => {
     expect(screen.getByRole('gridcell', { name: '05/01/2027, Present' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByRole('gridcell', { name: '05/01/2027, Unmarked' })).toBeInTheDocument()
+  })
+
+  it('completes the maid flow, voids an advance, and shows the ₹5,306 bill breakdown', async () => {
+    render(<App today="2027-02-01" repositoryFactory={repositoryFactory()} />)
+    await screen.findByRole('heading', { name: 'Set up your maid' })
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Asha' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-01-01' } })
+    fireEvent.change(screen.getByLabelText('Salary effective from'), { target: { value: '2027-01-01' } })
+    for (const weekday of ['Mon', 'Wed', 'Thu', 'Fri', 'Sat']) fireEvent.click(screen.getByLabelText(weekday))
+    fireEvent.click(screen.getByRole('button', { name: 'Save maid details' }))
+    await screen.findByText('Saved on this device')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Attendance' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    for (const [date, status] of [
+      ['05/01/2027', 'Absent'], ['12/01/2027', 'Absent'], ['19/01/2027', 'Absent'], ['26/01/2027', 'Present'],
+    ]) {
+      fireEvent.click(await screen.findByRole('gridcell', { name: `${date}, Unmarked` }))
+      fireEvent.click(screen.getByRole('button', { name: status }))
+      await screen.findByRole('gridcell', { name: `${date}, ${status}` })
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Advances' }))
+    fireEvent.change(screen.getByLabelText('Advance amount (₹)'), { target: { value: '500' } })
+    fireEvent.change(screen.getByLabelText('Advance date'), { target: { value: '2027-01-25' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add advance' }))
+    expect(await screen.findByText('₹500')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Advance amount (₹)'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('Advance date'), { target: { value: '2027-01-25' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add advance' }))
+    expect(await screen.findByText('₹100')).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Void advance' })[1])
+    fireEvent.change(screen.getByLabelText('Why is this advance being voided?'), { target: { value: 'Duplicate entry' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm void' }))
+    expect(await screen.findByText('Voided')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Month bill' }))
+    expect(await screen.findAllByText('₹5,306')).toHaveLength(2)
+    fireEvent.click(screen.getByText('Why this amount?'))
+    expect(screen.getByText('Base salary for active dates')).toBeInTheDocument()
+    expect(screen.getByText('Unpaid deductions')).toBeInTheDocument()
+    expect(screen.getByText('Credit carried forward')).toBeInTheDocument()
   })
 })

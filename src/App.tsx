@@ -9,6 +9,7 @@ import {
 } from './data/ledgerRepository'
 import { message, type Language } from './i18n'
 import AdvancesScreen from './screens/AdvancesScreen'
+import BillScreen from './screens/BillScreen'
 
 type Screen = 'maid' | 'attendance' | 'advances' | 'bill'
 type AppProps = { today?: string; repositoryFactory?: () => Promise<LedgerRepository> }
@@ -144,6 +145,10 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
       setNotice(t('required'))
       return
     }
+    if (serviceWeekdays.length === 0) {
+      setNotice(t('chooseAtLeastOneDay'))
+      return
+    }
     if (endDate && endDate < startDate) {
       setNotice(t('endBeforeStart'))
       return
@@ -171,8 +176,15 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
         monthlySalary: monthlySalary.trim(),
         createdAt: now,
       }
+      const proposedRates = [...rates.filter((item) => item.id !== rate.id), rate]
+      if (!proposedRates.some((item) => item.effectiveFrom <= startDate)) {
+        setNotice(t('rateBeforeStart'))
+        setLoading(false)
+        return
+      }
       await repository.putHelperWithRate(profile, rate)
       setHelper(profile)
+      setRates((current) => [...current.filter((item) => item.id !== rate.id), rate].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)))
       setNotice(t('saved'))
     } catch {
       setSaveError(true)
@@ -253,8 +265,9 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
     }
   }
 
-  async function addAdvance(amountValue: string, date: string, note: string) {
-    if (!repository || !helper || money(amountValue) <= 0 || !date) { setNotice(t('required')); return }
+  async function addAdvance(amountValue: string, date: string, note: string): Promise<boolean> {
+    if (!repository || !helper || money(amountValue) <= 0 || !date) { setNotice(t('required')); return false }
+    if (date < helper.startDate || (helper.endDate && date > helper.endDate)) { setNotice(t('advanceDateOutsideRange')); return false }
     const record: AdvanceRecord = {
       id: `advance:${helper.id}:${crypto.randomUUID()}`,
       helperId: helper.id,
@@ -269,21 +282,26 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
       await repository.putAdvance(record)
       setAdvances((current) => [...current, record].sort((a, b) => a.date.localeCompare(b.date)))
       setNotice(t('saved'))
+      return true
     } catch {
       setSaveError(true)
+      return false
     }
   }
 
-  async function voidAdvance(record: AdvanceRecord, reason: string) {
-    if (!repository || !helper || record.voidedAt) return
+  async function voidAdvance(record: AdvanceRecord, reason: string): Promise<boolean> {
+    if (!repository || !helper || record.voidedAt || !reason.trim()) return false
     const updated: AdvanceRecord = { ...record, voidedAt: new Date().toISOString(), voidReason: reason.trim(), updatedAt: new Date().toISOString() }
     setSaveError(false)
+    setNotice('')
     try {
       await repository.putAdvance(updated)
       setAdvances((current) => current.map((item) => item.id === record.id ? updated : item))
       setNotice(t('saved'))
+      return true
     } catch {
       setSaveError(true)
+      return false
     }
   }
 
@@ -414,7 +432,10 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
             </section>
           )}
           {screen === 'advances' && helper && <AdvancesScreen helper={helper} advances={advances} today={today} onAdd={addAdvance} onVoid={voidAdvance} t={t} notice={notice} saveError={saveError} formatDate={(date) => formatDate(date, language)} />}
-          {screen === 'bill' && helper && <section><p className="eyebrow">{t('bill')}</p><h1>{t('billTitle')}</h1><p className="quiet-copy">{helper.name}</p></section>}
+          {screen === 'bill' && helper && <BillScreen helper={helper} month={selectedMonth} today={today} onMonthChange={setSelectedMonth}
+            rates={rates} attendance={attendance} advances={advances} language={language} t={t}
+            formatDate={(date) => formatDate(date, language)}
+            onMissingDay={(date) => { setSelectedMonth(date.slice(0, 7)); setSelectedDate(date); setScreen('attendance') }} />}
         </main>
         <footer className="app-footer"><span>One record both sides can check.</span><span>INR · DD/MM/YYYY</span></footer>
       </div>
