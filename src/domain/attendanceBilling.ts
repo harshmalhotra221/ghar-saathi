@@ -32,7 +32,7 @@ export interface LeaveAllocation {
 }
 
 export type AttendanceBillingResult =
-  | { status: 'inactive' }
+  | { status: 'inactive'; openingCredit: ExactAmount; advances: ExactAmount; closingCredit: ExactAmount }
   | { status: 'draft'; missingDates: string[] }
   | {
       status: 'complete'
@@ -165,8 +165,25 @@ export function calculateAttendanceBill(input: AttendanceBillingInput): Attendan
   }
   if (new Set(input.serviceWeekdays).size !== input.serviceWeekdays.length) throw new Error('serviceWeekdays cannot contain duplicates')
 
+  const monthStart = calendarDates[0]
+  const monthEnd = calendarDates[calendarDates.length - 1]
+  const openingCredit = amount(input.openingCredit ?? '0', 'openingCredit')
+  let advances = ZERO
+  for (const advance of input.advances) {
+    toDate(advance.date, 'advance date')
+    const value = amount(advance.amount, 'advance amount')
+    if (!advance.voided && advance.date >= monthStart && advance.date <= monthEnd) advances = add(advances, value)
+  }
+
   const activeDates = calendarDates.filter((date) => date >= input.startDate && (!input.endDate || date <= input.endDate))
-  if (activeDates.length === 0) return { status: 'inactive' }
+  if (activeDates.length === 0) {
+    return {
+      status: 'inactive',
+      openingCredit: exact(openingCredit),
+      advances: exact(advances),
+      closingCredit: exact(add(openingCredit, advances)),
+    }
+  }
 
   const rates = input.salaryRates
     .map((rate) => ({ effectiveFrom: rate.effectiveFrom, monthlySalary: amount(rate.monthlySalary, 'monthlySalary') }))
@@ -184,6 +201,9 @@ export function calculateAttendanceBill(input: AttendanceBillingInput): Attendan
     toDate(entry.date, 'entry date')
     if (entriesByDate.has(entry.date)) throw new Error(`Duplicate attendance entry for ${entry.date}`)
     if (!expectedDates.includes(entry.date)) throw new Error(`Attendance entry on unexpected date ${entry.date}`)
+    if (entry.status === 'present' && entry.paidLeaveOverride !== undefined) {
+      throw new Error('Paid leave override is only valid on an absence')
+    }
     entriesByDate.set(entry.date, entry)
   }
   const missingDates = expectedDates.filter((date) => !entriesByDate.has(date))
@@ -237,16 +257,6 @@ export function calculateAttendanceBill(input: AttendanceBillingInput): Attendan
   }
 
   const serviceAmount = subtract(baseSalary, unpaidDeductions)
-  const monthStart = calendarDates[0]
-  const monthEnd = calendarDates[calendarDates.length - 1]
-  let advances = ZERO
-  for (const advance of input.advances) {
-    toDate(advance.date, 'advance date')
-    const value = amount(advance.amount, 'advance amount')
-    if (!advance.voided && advance.date >= monthStart && advance.date <= monthEnd) advances = add(advances, value)
-  }
-
-  const openingCredit = amount(input.openingCredit ?? '0', 'openingCredit')
   const preCreditDue = subtract(serviceAmount, advances)
   const dueAfterCredit = subtract(preCreditDue, openingCredit)
   const rawPayable = dueAfterCredit.n > 0n ? dueAfterCredit : ZERO

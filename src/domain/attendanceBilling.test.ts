@@ -188,6 +188,27 @@ describe('calculateAttendanceBill', () => {
 
   it('returns no bill for a month with no active helper dates', () => {
     const result = calculateAttendanceBill(input({ startDate: '2027-02-01', endDate: '2027-02-01' }))
-    expect(result).toEqual({ status: 'inactive' })
+    expect(result.status).toBe('inactive')
+  })
+
+  it('preserves opening credit and current advances through an inactive month', () => {
+    const result = calculateAttendanceBill(input({
+      startDate: '2027-02-01',
+      endDate: '2027-02-01',
+      openingCredit: { numerator: '1323', denominator: '31' },
+      advances: [{ date: '2027-01-25', amount: '50' }],
+    }))
+
+    expect(result.status).toBe('inactive')
+    if (result.status !== 'inactive') return
+    expect(result.openingCredit).toEqual({ numerator: '1323', denominator: '31' })
+    expect(result.advances).toEqual({ numerator: '50', denominator: '1' })
+    expect(result.closingCredit).toEqual({ numerator: '2873', denominator: '31' })
+  })
+
+  it('rejects a paid-leave override on a present day', () => {
+    const entries = fullMonthEntries('2027-01')
+    entries[0] = { date: '2027-01-01', status: 'present', paidLeaveOverride: 0.5 }
+    expect(() => calculateAttendanceBill(input({ entries }))).toThrow('Paid leave override is only valid on an absence')
   })
 })
