@@ -1,72 +1,239 @@
-function App() {
+import { useEffect, useMemo, useState } from 'react'
+import { createLedgerRepository, type HelperProfile, type LedgerRepository, type SalaryRateRecord } from './data/ledgerRepository'
+import { message, type Language } from './i18n'
+
+type Screen = 'maid' | 'attendance' | 'advances' | 'bill'
+type AppProps = { today?: string; repositoryFactory?: () => Promise<LedgerRepository> }
+
+const WEEKDAYS = [
+  { value: 1, key: 'monday' }, { value: 2, key: 'tuesday' }, { value: 3, key: 'wednesday' },
+  { value: 4, key: 'thursday' }, { value: 5, key: 'friday' }, { value: 6, key: 'saturday' },
+  { value: 7, key: 'sunday' },
+] as const
+
+const openRepository = () => createLedgerRepository()
+
+function localToday(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+function money(value: string): number {
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : 0
+}
+
+function App({ today = localToday(), repositoryFactory = openRepository }: AppProps) {
+  const [repository, setRepository] = useState<LedgerRepository | null>(null)
+  const [helper, setHelper] = useState<HelperProfile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [language, setLanguage] = useState<Language>('en')
+  const [dark, setDark] = useState(false)
+  const [screen, setScreen] = useState<Screen>('maid')
+  const [firstName, setFirstName] = useState('')
+  const [startDate, setStartDate] = useState(today)
+  const [endDate, setEndDate] = useState('')
+  const [serviceWeekdays, setServiceWeekdays] = useState<number[]>([1, 2, 3, 4, 5, 6])
+  const [monthlySalary, setMonthlySalary] = useState('6000')
+  const [effectiveFrom, setEffectiveFrom] = useState(today)
+  const [paidLeave, setPaidLeave] = useState('2')
+
+  const t = (key: Parameters<typeof message>[1]) => message(language, key)
+
+  useEffect(() => {
+    let live = true
+    let activeRepository: LedgerRepository | null = null
+    const load = async () => {
+      try {
+        const opened = await repositoryFactory()
+        activeRepository = opened
+        if (!live) { opened.close(); return }
+        setRepository(opened)
+        const profiles = await opened.listHelpers()
+        const loadedHelper = profiles[0] ?? null
+        if (loadedHelper) {
+          const [loadedRates] = await Promise.all([opened.listSalaryRates(loadedHelper.id)])
+          if (!live) return
+          setHelper(loadedHelper)
+          setFirstName(loadedHelper.name)
+          setStartDate(loadedHelper.startDate)
+          setEndDate(loadedHelper.endDate ?? '')
+          setServiceWeekdays(loadedHelper.serviceWeekdays)
+          setPaidLeave(String(loadedHelper.paidLeaveAllowanceDays))
+          const currentRate = [...loadedRates].reverse().find((rate) => rate.effectiveFrom <= today) ?? loadedRates.at(-1)
+          if (currentRate) {
+            setMonthlySalary(currentRate.monthlySalary)
+            setEffectiveFrom(currentRate.effectiveFrom)
+          }
+        }
+        setLoading(false)
+      } catch {
+        if (live) {
+          setLoadError(true)
+          setLoading(false)
+        }
+      }
+    }
+    void load()
+    return () => {
+      live = false
+      activeRepository?.close()
+    }
+  }, [repositoryFactory, today])
+
+  const enabledNavigation = useMemo(() => [
+    { id: 'maid' as const, key: 'maid' as const },
+    { id: 'attendance' as const, key: 'attendance' as const },
+    { id: 'advances' as const, key: 'advances' as const },
+    { id: 'bill' as const, key: 'bill' as const },
+  ], [])
+
+  async function saveMaid(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaveError(false)
+    setNotice('')
+    const salaryNumber = money(monthlySalary)
+    const leaveNumber = Number(paidLeave)
+    if (!firstName.trim() || salaryNumber <= 0 || !Number.isFinite(leaveNumber) || leaveNumber < 0 || !Number.isInteger(leaveNumber * 2)) {
+      setNotice(t('required'))
+      return
+    }
+    if (endDate && endDate < startDate) {
+      setNotice(t('endBeforeStart'))
+      return
+    }
+    if (!repository) { setSaveError(true); return }
+
+    setLoading(true)
+    try {
+      const now = new Date().toISOString()
+      const profile: HelperProfile = {
+        id: helper?.id ?? 'maid-main',
+        name: firstName.trim(),
+        type: 'attendance',
+        startDate,
+        ...(endDate ? { endDate } : {}),
+        serviceWeekdays: [...serviceWeekdays].sort(),
+        paidLeaveAllowanceDays: leaveNumber,
+        createdAt: helper?.createdAt ?? now,
+        updatedAt: now,
+      }
+      const rate: SalaryRateRecord = {
+        id: `${profile.id}:${effectiveFrom}`,
+        helperId: profile.id,
+        effectiveFrom,
+        monthlySalary: monthlySalary.trim(),
+        createdAt: now,
+      }
+      await repository.putHelperWithRate(profile, rate)
+      setHelper(profile)
+      setNotice(t('saved'))
+    } catch {
+      setSaveError(true)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function toggleWeekday(value: number) {
+    setServiceWeekdays((current) => current.includes(value)
+      ? current.filter((day) => day !== value)
+      : [...current, value])
+  }
+
+  if (loading && !repository) {
+    return <main className={`app-shell ${dark ? 'dark' : ''}`}><p className="status-card" role="status">{t('loading')}</p></main>
+  }
+  if (loadError) {
+    return <main className={`app-shell ${dark ? 'dark' : ''}`}><p className="status-card error" role="alert">{t('loadingFailed')}</p></main>
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-6 sm:px-8 sm:py-10">
-      <header className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div
-            aria-hidden="true"
-            className="grid size-11 place-items-center rounded-2xl bg-emerald-700 text-lg font-bold text-white shadow-sm"
-          >
-            G
+    <div className={`app-shell ${dark ? 'dark' : ''}`}>
+      <div className="app-frame">
+        <header className="topbar">
+          <div className="brand"><span className="brand-mark" aria-hidden="true">G</span><span>{t('brand')}</span></div>
+          <div className="top-actions">
+            <span className="offline-pill"><span className="status-dot" />{t('offline')}</span>
+            <div className="segmented" aria-label={t('language')}>
+              <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
+              <button type="button" aria-pressed={language === 'hi'} onClick={() => setLanguage('hi')}>हि</button>
+            </div>
+            <button type="button" className="icon-button" aria-pressed={dark} aria-label={t('theme')} onClick={() => setDark((value) => !value)}>
+              {dark ? '☀' : '☾'}
+            </button>
           </div>
-          <span className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
-            Ghar Saathi
-          </span>
-        </div>
-        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
-          Offline-first
-        </span>
-      </header>
+        </header>
 
-      <section className="mt-14 grid flex-1 content-start gap-10 sm:mt-20 sm:grid-cols-[1.15fr_0.85fr] sm:items-center">
-        <div className="max-w-2xl">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">
-            A calmer way to run your home
-          </p>
-          <h1 className="text-4xl font-semibold tracking-tight text-slate-950 sm:text-6xl dark:text-white">
-            Ghar Saathi
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-            One clear record for helper attendance, daily quantities, and bills
-            your household can understand together.
-          </p>
-          <p className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-800">
-            <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
-            Designed for one household, on one phone
-          </p>
-        </div>
+        {helper && (
+          <nav className="main-nav" aria-label="Main navigation">
+            {enabledNavigation.map((item) => (
+              <button key={item.id} type="button" className={screen === item.id ? 'nav-item selected' : 'nav-item'}
+                aria-current={screen === item.id ? 'page' : undefined} onClick={() => setScreen(item.id)}>
+                {t(item.key)}
+              </button>
+            ))}
+          </nav>
+        )}
 
-        <div className="grid gap-4">
-          <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">
-              Attendance
-            </p>
-            <h2 className="mt-3 text-xl font-semibold text-slate-950 dark:text-white">
-              Days, half days, and advances
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Keep a simple record of the work and the amount due.
-            </p>
-          </article>
-          <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
-              Daily quantities
-            </p>
-            <h2 className="mt-3 text-xl font-semibold text-slate-950 dark:text-white">
-              Milk, newspaper, and more
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              See each day's quantity, rate, and monthly total in one place.
-            </p>
-          </article>
-        </div>
-      </section>
+        <main className="main-content">
+          {screen === 'maid' && (
+            <section aria-labelledby="maid-heading">
+              <p className="eyebrow">{t('maid')}</p>
+              <h1 id="maid-heading">{helper ? t('editTitle') : t('setupTitle')}</h1>
+              {!helper && <p className="intro-copy">{t('emptyMaid')}</p>}
+              {helper && <p className="intro-copy">{t('setupIntro')}</p>}
+              <form className="form-card" onSubmit={(event) => void saveMaid(event)}>
+                {!helper && <p className="form-intro">{t('setupIntro')}</p>}
+                <label className="field-label" htmlFor="first-name">{t('firstName')}</label>
+                <input id="first-name" className="field-control" autoComplete="given-name" value={firstName}
+                  onChange={(event) => setFirstName(event.target.value)} required maxLength={40} />
 
-      <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        <span>One record both sides can check.</span>
-        <span>Made for an Indian home · INR</span>
-      </footer>
-    </main>
+                <div className="field-grid">
+                  <div><label className="field-label" htmlFor="start-date">{t('startDate')}</label>
+                    <input id="start-date" className="field-control" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></div>
+                  <div><label className="field-label" htmlFor="end-date">{t('endDate')}</label>
+                    <input id="end-date" className="field-control" type="date" value={endDate} min={startDate || undefined} onChange={(event) => setEndDate(event.target.value)} /></div>
+                </div>
+
+                <fieldset className="weekday-fieldset">
+                  <legend className="field-label">{t('weekdays')}</legend>
+                  <div className="weekday-grid">
+                    {WEEKDAYS.map((day) => (
+                      <label key={day.value} className={serviceWeekdays.includes(day.value) ? 'weekday-option chosen' : 'weekday-option'}>
+                        <input type="checkbox" checked={serviceWeekdays.includes(day.value)} onChange={() => toggleWeekday(day.value)} />
+                        <span>{t(day.key)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <div className="field-grid">
+                  <div><label className="field-label" htmlFor="monthly-salary">{t('monthlySalary')}</label>
+                    <input id="monthly-salary" className="field-control" inputMode="decimal" type="number" min="0.01" step="0.01" value={monthlySalary} onChange={(event) => setMonthlySalary(event.target.value)} required /></div>
+                  <div><label className="field-label" htmlFor="effective-from">{t('rateDate')}</label>
+                    <input id="effective-from" className="field-control" type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} required /></div>
+                </div>
+                <div className="field-narrow"><label className="field-label" htmlFor="paid-leave">{t('paidLeave')}</label>
+                  <input id="paid-leave" className="field-control" inputMode="decimal" type="number" min="0" step="0.5" value={paidLeave} onChange={(event) => setPaidLeave(event.target.value)} /></div>
+
+                {notice && <p className="inline-notice" role="status">{notice}</p>}
+                {saveError && <p className="inline-notice error" role="alert">{t('saveFailed')}</p>}
+                <button className="primary-button" type="submit" disabled={loading}>{loading ? t('saving') : t('save')}</button>
+              </form>
+            </section>
+          )}
+          {screen !== 'maid' && helper && (
+            <section aria-live="polite"><p className="eyebrow">{t(screen)}</p><h1>{t(screen)}</h1>
+              <p className="intro-copy">{t('setupIntro')}</p></section>
+          )}
+        </main>
+        <footer className="app-footer"><span>One record both sides can check.</span><span>INR · DD/MM/YYYY</span></footer>
+      </div>
+    </div>
   )
 }
 

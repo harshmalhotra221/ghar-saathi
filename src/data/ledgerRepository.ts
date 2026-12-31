@@ -46,10 +46,10 @@ export interface AuditEvent {
   helperId: string
   entityType: 'helper' | 'salary-rate' | 'attendance' | 'advance'
   entityId: string
-  operation: 'created' | 'updated'
+  operation: 'created' | 'updated' | 'deleted'
   occurredAt: string
   before?: unknown
-  after: unknown
+  after?: unknown
 }
 
 export interface LedgerRepositoryOptions {
@@ -175,6 +175,45 @@ export class LedgerRepository {
     await this.writeAudited('helpers', helper, helper.id, helper.id, 'helper')
   }
 
+  async putHelperWithRate(helper: HelperProfile, rate: SalaryRateRecord): Promise<void> {
+    validateHelper(helper)
+    validDate(rate.effectiveFrom, 'effectiveFrom')
+    if (!/^(?:\d+)(?:\.\d+)?$/.test(rate.monthlySalary)) throw new Error('monthlySalary must be a non-negative decimal')
+    if (rate.helperId !== helper.id) throw new Error('Salary rate must belong to this helper')
+
+    const transaction = this.database.transaction(['helpers', 'salaryRates', 'auditEvents'], 'readwrite')
+    const completed = transactionResult(transaction)
+    const helperStore = transaction.objectStore('helpers')
+    const rateStore = transaction.objectStore('salaryRates')
+    const audit = transaction.objectStore('auditEvents')
+    const helperRequest = helperStore.get(helper.id)
+    const rateRequest = rateStore.get(rate.id)
+    let helperReady = false
+    let rateReady = false
+
+    const writeWhenReady = () => {
+      if (!helperReady || !rateReady) return
+      const existingHelper = helperRequest.result as HelperProfile | undefined
+      const existingRate = rateRequest.result as SalaryRateRecord | undefined
+      helperStore.put(helper)
+      rateStore.put(rate)
+      audit.add({
+        id: this.createId(), helperId: helper.id, entityType: 'helper', entityId: helper.id,
+        operation: existingHelper ? 'updated' : 'created', occurredAt: this.now(),
+        ...(existingHelper ? { before: existingHelper } : {}), after: helper,
+      } satisfies AuditEvent)
+      audit.add({
+        id: this.createId(), helperId: helper.id, entityType: 'salary-rate', entityId: rate.id,
+        operation: existingRate ? 'updated' : 'created', occurredAt: this.now(),
+        ...(existingRate ? { before: existingRate } : {}), after: rate,
+      } satisfies AuditEvent)
+    }
+
+    helperRequest.onsuccess = () => { helperReady = true; writeWhenReady() }
+    rateRequest.onsuccess = () => { rateReady = true; writeWhenReady() }
+    await completed
+  }
+
   async getHelper(id: string): Promise<HelperProfile | undefined> {
     const transaction = this.database.transaction('helpers', 'readonly')
     const completed = transactionResult(transaction)
@@ -215,6 +254,34 @@ export class LedgerRepository {
       throw new Error('paidLeaveOverride is only valid on an absence')
     }
     await this.writeAudited('attendance', record, record.helperId, record.id, 'attendance')
+  }
+
+  async deleteAttendanceIfCurrent(id: string, expectedUpdatedAt: string, reason: string): Promise<boolean> {
+    if (!reason.trim()) throw new Error('A reason is required to undo attendance')
+    const transaction = this.database.transaction(['attendance', 'auditEvents'], 'readwrite')
+    const completed = transactionResult(transaction)
+    const attendance = transaction.objectStore('attendance')
+    const audit = transaction.objectStore('auditEvents')
+    const request = attendance.get(id)
+    let deleted = false
+    request.onsuccess = () => {
+      const current = request.result as AttendanceRecord | undefined
+      if (!current || current.updatedAt !== expectedUpdatedAt) return
+      attendance.delete(id)
+      audit.add({
+        id: this.createId(),
+        helperId: current.helperId,
+        entityType: 'attendance',
+        entityId: current.id,
+        operation: 'deleted',
+        occurredAt: this.now(),
+        before: current,
+        after: { reason: reason.trim() },
+      } satisfies AuditEvent)
+      deleted = true
+    }
+    await completed
+    return deleted
   }
 
   async listAttendance(helperId: string, fromDate?: string, throughDate?: string): Promise<AttendanceRecord[]> {
