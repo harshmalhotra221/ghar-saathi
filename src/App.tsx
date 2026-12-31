@@ -13,6 +13,7 @@ import BillScreen from './screens/BillScreen'
 
 type Screen = 'maid' | 'attendance' | 'advances' | 'bill'
 type AppProps = { today?: string; repositoryFactory?: () => Promise<LedgerRepository> }
+type AttendanceUndo = { entries: Array<{ id: string; updatedAt: string }> }
 
 const WEEKDAYS = [
   { value: 1, key: 'monday' }, { value: 2, key: 'tuesday' }, { value: 3, key: 'wednesday' },
@@ -76,7 +77,8 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   const [paidLeave, setPaidLeave] = useState('2')
   const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7))
   const [selectedDate, setSelectedDate] = useState(today)
-  const [attendanceUndo, setAttendanceUndo] = useState<{ id: string; updatedAt: string } | null>(null)
+  const [attendanceUndo, setAttendanceUndo] = useState<AttendanceUndo | null>(null)
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
 
   const t = (key: Parameters<typeof message>[1]) => message(language, key)
 
@@ -246,7 +248,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
     try {
       await repository.putAttendance(record)
       setAttendance((current) => [...current, record].sort((a, b) => a.date.localeCompare(b.date)))
-      setAttendanceUndo({ id: record.id, updatedAt: record.updatedAt })
+      setAttendanceUndo({ entries: [{ id: record.id, updatedAt: record.updatedAt }] })
       setNotice(t('markedToday'))
     } catch {
       setSaveError(true)
@@ -256,10 +258,55 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   async function undoMarkToday() {
     if (!repository || !attendanceUndo) return
     try {
-      const deleted = await repository.deleteAttendanceIfCurrent(attendanceUndo.id, attendanceUndo.updatedAt, 'Undo mark today as usual')
-      if (deleted) setAttendance((current) => current.filter((record) => record.id !== attendanceUndo.id))
+      const deletedIds = await repository.deleteAttendanceBatchIfCurrent(attendanceUndo.entries, 'Undo attendance action')
+      if (deletedIds.length) {
+        const deleted = new Set(deletedIds)
+        setAttendance((current) => current.filter((record) => !deleted.has(record.id)))
+      }
       setAttendanceUndo(null)
-      setNotice(t('undone'))
+      setNotice(deletedIds.length === attendanceUndo.entries.length ? t('undone') : deletedIds.length ? t('partlyUndone') : t('undoUnavailable'))
+    } catch {
+      setSaveError(true)
+    }
+  }
+
+  function remainingPastDates(): string[] {
+    if (!helper) return []
+    return monthDates(selectedMonth).filter((date) => date < today && isExpectedDate(date) && !attendanceFor(date))
+  }
+
+  function requestMarkRemainingPresent() {
+    setNotice('')
+    if (remainingPastDates().length === 0) {
+      setNotice(t('noRemainingDays'))
+      return
+    }
+    setBulkConfirmOpen(true)
+  }
+
+  async function markRemainingPresent() {
+    if (!repository || !helper) return
+    const dates = remainingPastDates()
+    if (dates.length === 0) {
+      setBulkConfirmOpen(false)
+      setNotice(t('noRemainingDays'))
+      return
+    }
+    const updatedAt = new Date().toISOString()
+    const records = dates.map((date): AttendanceRecord => ({
+      id: `${helper.id}:${date}`,
+      helperId: helper.id,
+      date,
+      status: 'present',
+      updatedAt,
+    }))
+    setSaveError(false)
+    try {
+      await repository.putAttendanceBatch(records)
+      setAttendance((current) => [...current, ...records].sort((a, b) => a.date.localeCompare(b.date)))
+      setAttendanceUndo({ entries: records.map(({ id, updatedAt: recordUpdatedAt }) => ({ id, updatedAt: recordUpdatedAt })) })
+      setBulkConfirmOpen(false)
+      setNotice(t('remainingMarked').replace('{count}', String(records.length)))
     } catch {
       setSaveError(true)
     }
@@ -396,6 +443,19 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
               <p className="eyebrow">{t('attendance')}</p>
               <div className="section-heading-row"><h1 id="attendance-heading">{t('attendance')}</h1>
                 <button className="secondary-button" type="button" onClick={() => void markTodayAsUsual()}>{t('usualToday')}</button></div>
+              <div className="bulk-action-row">
+                <button className="secondary-button" type="button" onClick={requestMarkRemainingPresent}>{t('markRemainingDays')}</button>
+              </div>
+              {bulkConfirmOpen && <div className="confirm-backdrop">
+                <section className="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="bulk-confirm-title" aria-describedby="bulk-confirm-description">
+                  <h2 id="bulk-confirm-title">{t('confirmRemainingTitle')}</h2>
+                  <p id="bulk-confirm-description">{t('confirmRemainingDescription').replace('{count}', String(remainingPastDates().length))}</p>
+                  <div className="confirm-actions">
+                  <button autoFocus className="primary-button" type="button" onClick={() => void markRemainingPresent()}>{t('confirmRemainingButton').replace('{count}', String(remainingPastDates().length))}</button>
+                    <button className="secondary-button" type="button" onClick={() => setBulkConfirmOpen(false)}>{t('cancel')}</button>
+                  </div>
+                </section>
+              </div>}
               <div className="month-toolbar">
                 <button className="icon-button" type="button" aria-label={t('previousMonth')} onClick={() => { const month = shiftMonth(selectedMonth, -1); setSelectedMonth(month); setSelectedDate(`${month}-01`) }}>‹</button>
                 <strong>{new Intl.DateTimeFormat(language === 'hi' ? 'hi-IN' : 'en-GB', { month: 'long', year: 'numeric' }).format(new Date(Number(selectedMonth.slice(0, 4)), Number(selectedMonth.slice(5, 7)) - 1, 1))}</strong>
@@ -427,7 +487,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
                 </div> : <p className="quiet-copy">{t('notExpected')}</p>}
                 {notice && <p className="inline-notice" role="status">{notice}</p>}
                 {saveError && <p className="inline-notice error" role="alert">{t('saveFailed')}</p>}
-                {attendanceUndo && attendanceUndo.id === `${helper.id}:${today}` && <button className="text-button" type="button" onClick={() => void undoMarkToday()}>{t('undo')}</button>}
+                {attendanceUndo && <button className="text-button" type="button" onClick={() => void undoMarkToday()}>{t('undo')}</button>}
               </section>
             </section>
           )}

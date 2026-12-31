@@ -71,6 +71,34 @@ describe('Ghar Saathi maid setup', () => {
     expect(await screen.findByRole('gridcell', { name: '05/01/2027, Unmarked' })).toBeInTheDocument()
   })
 
+  it('confirms and undoes Present marks for only past unmarked workdays', async () => {
+    render(<App today="2027-01-20" repositoryFactory={repositoryFactory()} />)
+    await screen.findByRole('heading', { name: 'Set up your maid' })
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Asha' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-01-01' } })
+    fireEvent.change(screen.getByLabelText('Salary effective from'), { target: { value: '2027-01-01' } })
+    for (const weekday of ['Mon', 'Wed', 'Thu', 'Fri', 'Sat']) fireEvent.click(screen.getByLabelText(weekday))
+    fireEvent.click(screen.getByRole('button', { name: 'Save maid details' }))
+    await screen.findByText('Saved on this device')
+    fireEvent.click(screen.getByRole('button', { name: 'Attendance' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark remaining days Present' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('3 past unmarked workdays')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('gridcell', { name: '05/01/2027, Unmarked' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark remaining days Present' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark 3 days Present' }))
+    expect(await screen.findByRole('gridcell', { name: '05/01/2027, Present' })).toBeInTheDocument()
+    expect(screen.getByRole('gridcell', { name: '12/01/2027, Present' })).toBeInTheDocument()
+    expect(screen.getByRole('gridcell', { name: '19/01/2027, Present' })).toBeInTheDocument()
+    expect(screen.getByRole('gridcell', { name: '26/01/2027, Unmarked' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('gridcell', { name: '05/01/2027, Unmarked' })).toBeInTheDocument()
+    expect(screen.getByRole('gridcell', { name: '12/01/2027, Unmarked' })).toBeInTheDocument()
+    expect(screen.getByRole('gridcell', { name: '19/01/2027, Unmarked' })).toBeInTheDocument()
+  })
+
   it('completes the maid flow, voids an advance, and shows the ₹5,306 bill breakdown', async () => {
     render(<App today="2027-02-01" repositoryFactory={repositoryFactory()} />)
     await screen.findByRole('heading', { name: 'Set up your maid' })

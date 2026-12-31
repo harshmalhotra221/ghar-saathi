@@ -113,6 +113,48 @@ describe('LedgerRepository', () => {
     }
   })
 
+  it('writes a batch together and undo removes only generated marks that were not edited', async () => {
+    const ledger = await repository()
+    const records = ['2026-12-29', '2026-12-30', '2026-12-31'].map((date): import('./ledgerRepository').AttendanceRecord => ({
+      id: `helper-ada:${date}`, helperId: 'helper-ada', date, status: 'present', updatedAt: '2026-12-31T12:00:00.000Z',
+    }))
+    try {
+      await ledger.putAttendanceBatch(records)
+      await ledger.putAttendance({ ...records[0], status: 'absent', updatedAt: '2026-12-31T13:00:00.000Z' })
+      const deleted = await ledger.deleteAttendanceBatchIfCurrent(
+        records.map(({ id, updatedAt }) => ({ id, updatedAt })), 'Undo bulk attendance fixture',
+      )
+
+      expect(deleted.sort()).toEqual([records[1].id, records[2].id].sort())
+      expect(await ledger.listAttendance('helper-ada')).toEqual([
+        { ...records[0], status: 'absent', updatedAt: '2026-12-31T13:00:00.000Z' },
+      ])
+      const history = await ledger.listAuditEvents('helper-ada')
+      expect(history.filter((event) => event.operation === 'deleted')).toHaveLength(2)
+    } finally {
+      ledger.close()
+    }
+  })
+
+  it('aborts the entire batch if an expected day already has a record', async () => {
+    const ledger = await repository()
+    const existing = {
+      id: 'helper-ada:2026-12-15', helperId: 'helper-ada', date: '2026-12-15',
+      status: 'absent' as const, updatedAt: '2026-12-31T12:00:00.000Z',
+    }
+    try {
+      await ledger.putAttendance(existing)
+      await expect(ledger.putAttendanceBatch([
+        { ...existing, status: 'present' },
+        { id: 'helper-ada:2026-12-16', helperId: 'helper-ada', date: '2026-12-16', status: 'present', updatedAt: '2026-12-31T12:00:00.000Z' },
+      ])).rejects.toThrow()
+      expect(await ledger.listAttendance('helper-ada')).toEqual([existing])
+      expect(await ledger.listAuditEvents('helper-ada')).toHaveLength(1)
+    } finally {
+      ledger.close()
+    }
+  })
+
   it('rejects a write promise when the transaction aborts and preserves the previous value', async () => {
     const eventIds = ['helper-event', 'attendance-event', 'attendance-event']
     let eventIndex = 0

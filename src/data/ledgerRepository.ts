@@ -153,6 +153,17 @@ function validateHelper(helper: HelperProfile): void {
   }
 }
 
+function validateAttendance(record: AttendanceRecord): void {
+  validDate(record.date, 'attendance date')
+  if (record.paidLeaveOverride !== undefined &&
+      (!Number.isFinite(record.paidLeaveOverride) || record.paidLeaveOverride < 0 || !Number.isInteger(record.paidLeaveOverride * 2))) {
+    throw new Error('paidLeaveOverride must use non-negative half-day increments')
+  }
+  if (record.status === 'present' && record.paidLeaveOverride !== undefined) {
+    throw new Error('paidLeaveOverride is only valid on an absence')
+  }
+}
+
 export class LedgerRepository {
   private readonly database: IDBDatabase
   private readonly createId: () => string
@@ -246,15 +257,70 @@ export class LedgerRepository {
   }
 
   async putAttendance(record: AttendanceRecord): Promise<void> {
-    validDate(record.date, 'attendance date')
-    if (record.paidLeaveOverride !== undefined &&
-        (!Number.isFinite(record.paidLeaveOverride) || record.paidLeaveOverride < 0 || !Number.isInteger(record.paidLeaveOverride * 2))) {
-      throw new Error('paidLeaveOverride must use non-negative half-day increments')
-    }
-    if (record.status === 'present' && record.paidLeaveOverride !== undefined) {
-      throw new Error('paidLeaveOverride is only valid on an absence')
-    }
+    validateAttendance(record)
     await this.writeAudited('attendance', record, record.helperId, record.id, 'attendance')
+  }
+
+  async putAttendanceBatch(records: AttendanceRecord[]): Promise<void> {
+    if (records.length === 0) return
+    if (new Set(records.map((record) => record.id)).size !== records.length) {
+      throw new Error('Attendance batch cannot contain duplicate IDs')
+    }
+    records.forEach(validateAttendance)
+
+    const transaction = this.database.transaction(['attendance', 'auditEvents'], 'readwrite')
+    const completed = transactionResult(transaction)
+    const attendance = transaction.objectStore('attendance')
+    const audit = transaction.objectStore('auditEvents')
+    for (const record of records) {
+      attendance.add(record)
+      audit.add({
+        id: this.createId(),
+        helperId: record.helperId,
+        entityType: 'attendance',
+        entityId: record.id,
+        operation: 'created',
+        occurredAt: this.now(),
+        after: record,
+      } satisfies AuditEvent)
+    }
+    await completed
+  }
+
+  async deleteAttendanceBatchIfCurrent(
+    entries: Array<{ id: string; updatedAt: string }>,
+    reason: string,
+  ): Promise<string[]> {
+    if (!reason.trim()) throw new Error('A reason is required to undo attendance')
+    const uniqueEntries = [...new Map(entries.map((entry) => [entry.id, entry])).values()]
+    if (uniqueEntries.length === 0) return []
+
+    const transaction = this.database.transaction(['attendance', 'auditEvents'], 'readwrite')
+    const completed = transactionResult(transaction)
+    const attendance = transaction.objectStore('attendance')
+    const audit = transaction.objectStore('auditEvents')
+    const deletedIds: string[] = []
+    for (const entry of uniqueEntries) {
+      const request = attendance.get(entry.id)
+      request.onsuccess = () => {
+        const current = request.result as AttendanceRecord | undefined
+        if (!current || current.updatedAt !== entry.updatedAt) return
+        attendance.delete(entry.id)
+        audit.add({
+          id: this.createId(),
+          helperId: current.helperId,
+          entityType: 'attendance',
+          entityId: current.id,
+          operation: 'deleted',
+          occurredAt: this.now(),
+          before: current,
+          after: { reason: reason.trim() },
+        } satisfies AuditEvent)
+        deletedIds.push(entry.id)
+      }
+    }
+    await completed
+    return deletedIds
   }
 
   async deleteAttendanceIfCurrent(id: string, expectedUpdatedAt: string, reason: string): Promise<boolean> {
