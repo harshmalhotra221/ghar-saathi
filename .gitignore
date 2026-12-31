@@ -9,6 +9,7 @@ dist/
 .vercel/
 coverage/
 .vitest/
+*.zip
 *.log
 *.sqlite
 *.sqlite3
