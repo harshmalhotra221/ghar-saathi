@@ -16,7 +16,7 @@
 html { min-width: 320px; min-height: 100%; }
 body { min-width: 320px; min-height: 100vh; margin: 0; }
 button, input { font: inherit; }
-button { cursor: pointer; }
+button { min-width: 44px; min-height: 44px; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-offset: 2px; }
 
 .app-shell {
@@ -37,13 +37,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #3da76d; }
 .segmented { display: flex; align-items: center; padding: 3px; border: 1px solid #d5e1d8; border-radius: 12px; background: #fff; }
 .dark .segmented { border-color: #35443e; background: #1a2723; }
-.segmented button { min-width: 40px; min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: inherit; font-weight: 700; }
+.segmented button { min-width: 44px; min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: inherit; font-weight: 700; }
 .segmented button[aria-pressed="true"] { background: #e5f2e9; color: #126341; }
 .dark .segmented button[aria-pressed="true"] { background: #294b3a; color: #b7f1ce; }
 .icon-button { display: inline-grid; min-width: 44px; min-height: 44px; place-items: center; border: 1px solid #d5e1d8; border-radius: 13px; background: #fff; color: inherit; font-size: 19px; }
 .dark .icon-button { border-color: #35443e; background: #1a2723; }
-.main-nav { display: flex; gap: 6px; overflow-x: auto; margin: 14px -2px 0; padding: 0 2px 3px; scrollbar-width: thin; }
-.nav-item { min-height: 44px; flex: 0 0 auto; padding: 0 15px; border: 1px solid transparent; border-radius: 13px; background: transparent; color: #66776d; font-weight: 650; }
+.main-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 14px -2px 0; padding: 0 2px 3px; }
+.nav-item { width: 100%; min-height: 44px; padding: 0 4px; border: 1px solid transparent; border-radius: 13px; background: transparent; color: #66776d; font-size: clamp(10px, 3vw, 13px); font-weight: 650; white-space: nowrap; }
 .dark .nav-item { color: #a1b2a9; }
 .nav-item.selected { border-color: #cfe5d4; background: #e3f1e7; color: #155c3d; }
 .dark .nav-item.selected { border-color: #31513f; background: #1b3b2b; color: #b3e9c5; }
@@ -104,7 +104,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .confirm-actions .secondary-button { width: 100%; }
 .month-toolbar { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 9px; }
 .month-toolbar strong { font-size: 16px; }
-.calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 5px; overflow-x: auto; }
 .calendar-weekdays { margin-bottom: 5px; color: #77877d; text-align: center; font-size: 10px; font-weight: 750; }
 .calendar-day { display: flex; min-width: 0; min-height: 49px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 1px; border: 1px solid #e1e9e2; border-radius: 11px; background: #fbfdfb; color: #52665a; }
 .calendar-day.selected { outline: 2px solid #237d56; outline-offset: 1px; }

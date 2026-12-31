@@ -68,6 +68,7 @@ describe('Ghar Saathi maid setup', () => {
     render(<App today="2027-01-31" repositoryFactory={openRepository} />)
     expect(await screen.findByRole('heading', { name: 'Attendance' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Attendance' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('navigation', { name: 'Main navigation' }).querySelectorAll('button')).toHaveLength(4)
   })
 
   it('shows a save failure when an IndexedDB write rejects', async () => {
