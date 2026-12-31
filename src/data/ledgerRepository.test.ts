@@ -120,14 +120,12 @@ describe('LedgerRepository', () => {
     }))
     try {
       await ledger.putAttendanceBatch(records)
-      await ledger.putAttendance({ ...records[0], status: 'absent', updatedAt: '2026-12-31T13:00:00.000Z' })
-      const deleted = await ledger.deleteAttendanceBatchIfCurrent(
-        records.map(({ id, updatedAt }) => ({ id, updatedAt })), 'Undo bulk attendance fixture',
-      )
+      await ledger.putAttendance({ ...records[0], status: 'absent' })
+      const deleted = await ledger.deleteAttendanceBatchIfCurrent(records, 'Undo bulk attendance fixture')
 
       expect(deleted.sort()).toEqual([records[1].id, records[2].id].sort())
       expect(await ledger.listAttendance('helper-ada')).toEqual([
-        { ...records[0], status: 'absent', updatedAt: '2026-12-31T13:00:00.000Z' },
+        { ...records[0], status: 'absent' },
       ])
       const history = await ledger.listAuditEvents('helper-ada')
       expect(history.filter((event) => event.operation === 'deleted')).toHaveLength(2)

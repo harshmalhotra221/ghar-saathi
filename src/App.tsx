@@ -13,7 +13,7 @@ import BillScreen from './screens/BillScreen'
 
 type Screen = 'maid' | 'attendance' | 'advances' | 'bill'
 type AppProps = { today?: string; repositoryFactory?: () => Promise<LedgerRepository> }
-type AttendanceUndo = { entries: Array<{ id: string; updatedAt: string }> }
+type AttendanceUndo = { entries: AttendanceRecord[] }
 
 const WEEKDAYS = [
   { value: 1, key: 'monday' }, { value: 2, key: 'tuesday' }, { value: 3, key: 'wednesday' },
@@ -283,7 +283,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
     try {
       await repository.putAttendance(record)
       setAttendance((current) => [...current, record].sort((a, b) => a.date.localeCompare(b.date)))
-      setAttendanceUndo({ entries: [{ id: record.id, updatedAt: record.updatedAt }] })
+      setAttendanceUndo({ entries: [record] })
       setNotice(t('markedToday'))
     } catch {
       setSaveError(true)
@@ -339,7 +339,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
     try {
       await repository.putAttendanceBatch(records)
       setAttendance((current) => [...current, ...records].sort((a, b) => a.date.localeCompare(b.date)))
-      setAttendanceUndo({ entries: records.map(({ id, updatedAt: recordUpdatedAt }) => ({ id, updatedAt: recordUpdatedAt })) })
+      setAttendanceUndo({ entries: records })
       setBulkConfirmOpen(false)
       setNotice(t('remainingMarked').replace('{count}', String(records.length)))
     } catch {

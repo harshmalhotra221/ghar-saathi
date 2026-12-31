@@ -288,7 +288,7 @@ export class LedgerRepository {
   }
 
   async deleteAttendanceBatchIfCurrent(
-    entries: Array<{ id: string; updatedAt: string }>,
+    entries: AttendanceRecord[],
     reason: string,
   ): Promise<string[]> {
     if (!reason.trim()) throw new Error('A reason is required to undo attendance')
@@ -304,7 +304,9 @@ export class LedgerRepository {
       const request = attendance.get(entry.id)
       request.onsuccess = () => {
         const current = request.result as AttendanceRecord | undefined
-        if (!current || current.updatedAt !== entry.updatedAt) return
+        if (!current || current.updatedAt !== entry.updatedAt || current.helperId !== entry.helperId ||
+            current.date !== entry.date || current.status !== entry.status || current.note !== entry.note ||
+            current.paidLeaveOverride !== entry.paidLeaveOverride) return
         attendance.delete(entry.id)
         audit.add({
           id: this.createId(),
