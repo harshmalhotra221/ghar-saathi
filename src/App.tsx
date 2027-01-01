@@ -256,6 +256,10 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   }
 
   async function setDayStatus(date: string, status: AttendanceRecord['status']) {
+    if (date > today) {
+      setNotice(t('futureAttendanceDisabled'))
+      return
+    }
     if (!repository || !helper || !isExpectedDate(date)) return
     setSaveError(false)
     setNotice('')
@@ -526,8 +530,10 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
                 {isExpectedDate(selectedDate) ? <div className="status-actions">
                   {(['present', 'absent', 'half-day'] as const).map((status) => <button key={status} type="button"
                     className={attendanceFor(selectedDate)?.status === status ? 'status-button active' : 'status-button'}
-                    aria-pressed={attendanceFor(selectedDate)?.status === status} onClick={() => void setDayStatus(selectedDate, status)}>{t(status === 'half-day' ? 'halfDay' : status)}</button>)}
+                    disabled={selectedDate > today} aria-pressed={attendanceFor(selectedDate)?.status === status}
+                    onClick={() => void setDayStatus(selectedDate, status)}>{t(status === 'half-day' ? 'halfDay' : status)}</button>)}
                 </div> : <p className="quiet-copy">{t('notExpected')}</p>}
+                {isExpectedDate(selectedDate) && selectedDate > today && <p className="quiet-copy" role="status">{t('futureAttendanceDisabled')}</p>}
                 {notice && <p className="inline-notice" role="status">{notice}</p>}
                 {saveError && <p className="inline-notice error" role="alert">{t('saveFailed')}</p>}
                 {attendanceUndo && <button className="text-button" type="button" onClick={() => void undoMarkToday()}>{t('undo')}</button>}

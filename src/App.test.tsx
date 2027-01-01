@@ -166,6 +166,29 @@ describe('Ghar Saathi maid setup', () => {
     expect(screen.getByRole('gridcell', { name: '19/01/2027, Unmarked' })).toBeInTheDocument()
   })
 
+  it('allows attendance through today but blocks future dates without saving them', async () => {
+    const openRepository = repositoryFactory()
+    render(<App today="2027-01-05" repositoryFactory={openRepository} />)
+    await screen.findByRole('heading', { name: 'Set up your maid' })
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Asha' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-01-01' } })
+    fireEvent.change(screen.getByLabelText('Salary effective from'), { target: { value: '2027-01-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save maid details' }))
+    await screen.findByText('Saved on this device')
+    fireEvent.click(screen.getByRole('button', { name: 'Attendance' }))
+
+    fireEvent.click(await screen.findByRole('gridcell', { name: '05/01/2027, Unmarked' }))
+    expect(screen.getByRole('button', { name: 'Present' })).toBeEnabled()
+    fireEvent.click(await screen.findByRole('gridcell', { name: '06/01/2027, Unmarked' }))
+    expect(screen.getByRole('button', { name: 'Present' })).toBeDisabled()
+    expect(screen.getByText('Attendance can be marked only through today.')).toBeInTheDocument()
+
+    const verificationRepository = await openRepository()
+    const savedHelper = (await verificationRepository.listHelpers())[0]
+    expect(await verificationRepository.listAttendance(savedHelper.id)).toHaveLength(0)
+    verificationRepository.close()
+  })
+
   it('completes the maid flow, voids an advance, and shows the ₹5,306 bill breakdown', async () => {
     render(<App today="2027-02-01" repositoryFactory={repositoryFactory()} />)
     await screen.findByRole('heading', { name: 'Set up your maid' })
