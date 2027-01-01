@@ -12,4 +12,10 @@ describe('phone touch targets and navigation layout', () => {
     expect(styles).toMatch(/\.nav-item\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*44px;/s)
     expect(styles).toMatch(/\.calendar-weekdays,\s*\.calendar-grid\s*\{[^}]*grid-template-columns:\s*repeat\(7,\s*minmax\(44px,\s*1fr\)\)/s)
   })
+
+  it('keeps the selected day outline inside the scrollable calendar at every width', () => {
+    expect(styles).toMatch(/\.calendar-day\.selected\s*\{[^}]*box-shadow:\s*inset 0 0 0 2px #237d56;/s)
+    expect(styles).toMatch(/\.dark \.calendar-day\.selected\s*\{[^}]*box-shadow:\s*inset 0 0 0 2px #62c28a;/s)
+    expect(styles).not.toMatch(/\.calendar-day\.selected\s*\{[^}]*outline:/s)
+  })
 })

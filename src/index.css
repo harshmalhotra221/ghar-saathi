@@ -107,7 +107,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 5px; overflow-x: auto; }
 .calendar-weekdays { margin-bottom: 5px; color: #77877d; text-align: center; font-size: 10px; font-weight: 750; }
 .calendar-day { display: flex; min-width: 0; min-height: 49px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 1px; border: 1px solid #e1e9e2; border-radius: 11px; background: #fbfdfb; color: #52665a; }
-.calendar-day.selected { outline: 2px solid #237d56; outline-offset: 1px; }
+.calendar-day.selected { box-shadow: inset 0 0 0 2px #237d56; }
+.dark .calendar-day.selected { box-shadow: inset 0 0 0 2px #62c28a; }
 .calendar-day.expected { border-color: #bbd9c4; background: #f0f8f1; color: #225f40; }
 .dark .calendar-day { border-color: #34423b; background: #141e19; color: #a9b9ae; }
 .dark .calendar-day.expected { border-color: #345840; background: #1c3324; color: #b4dfbf; }
