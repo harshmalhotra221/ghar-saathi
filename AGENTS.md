@@ -6,7 +6,7 @@ Implementation is underway in Milestone 1. The current authorized work is the of
 
 ## Coding rules for future implementation
 
-- Use React, TypeScript, Vite, Tailwind, IndexedDB, and Vercel as the product stack. Supabase Postgres, RLS, and Edge Functions are only for shared statements and disputes. Do not add a separate Node or Express backend.
+- Use React, TypeScript, Vite, Tailwind, IndexedDB, and GitHub Pages for the static app. Supabase Postgres, RLS, and Edge Functions are only for shared statements and disputes. Do not add a separate Node or Express backend.
 - Keep billing calculations in a pure domain module separate from UI components and persistence. Use base-10 decimal arithmetic, explicit date-only values, and no browser floating-point shortcuts for money. Keep rounding at the final payable only.
 - Keep IndexedDB access behind a repository layer with versioned schema upgrades. Local ledger features must work offline after first load; cache only static app assets in the service worker.
 - Keep English and Hindi copy in translation dictionaries. Use semantic controls, keyboard support, readable contrast, and 44 CSS-pixel minimum touch targets.
@@ -43,7 +43,7 @@ Implementation is underway in Milestone 1. The current authorized work is the of
 ## Privacy and sample data
 
 - Use made-up names and values in fixtures, screenshots, demos, examples, and documentation. Never use real helper or household data in tests, logs, commits, or challenge evidence.
-- Never commit keys, `.env` files, Supabase service credentials, Vercel credentials, or owner/helper tokens. Keep `.env*` ignored, except a placeholder-only `.env.example` if the owner later requests one.
+- Never commit keys, `.env` files, Supabase service credentials, hosting credentials, or owner/helper tokens. Keep `.env*` ignored, except a placeholder-only `.env.example` if the owner later requests one.
 - Treat backup JSON files as sensitive. Protect backup payloads with a passphrase; do not upload them, log them, include them in screenshots, or commit them. The backup can contain owner link-management tokens, so `.gitignore` must exclude the app's backup filename pattern.
 - Never store the backup passphrase. Explain that a lost passphrase makes the backup unrecoverable.
 - Do not store helper phone numbers. Do not include internal owner notes in shared statements.
@@ -62,7 +62,7 @@ Implementation is underway in Milestone 1. The current authorized work is the of
 
 - Keep commits focused. Use a short conventional subject such as `docs: define helper ledger scope` or `feat: add monthly attendance billing`.
 - Use one milestone branch and one pull request per milestone. Branch from the latest `main` with a descriptive name such as `milestone-1-offline-billing`; request `@codex review` on every PR, address findings, and merge before starting a branch for the next milestone. Do not push milestone work directly to `main`.
-- Deploy the static Vercel skeleton by 1 January 2027 and add CI early in Milestone 1. Do not include deployment secrets in source control.
+- Deploy the static app to GitHub Pages through GitHub Actions after its milestone PR is reviewed and merged to `main`. Keep GitHub Pages scoped to `/ghar-saathi/`; do not include deployment secrets in source control.
 - Before committing, inspect the staged file list and confirm it contains no `.env`, token, key, generated local database, or real household data.
 - Confirm no JSON backup file is staged; an encrypted backup remains sensitive and must not be committed.
 - Never commit keys, even if a key is described as public. Keep local secrets outside version control.

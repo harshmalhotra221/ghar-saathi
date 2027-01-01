@@ -106,7 +106,7 @@ The first setup path is a maid profile. Add the milk/quantity flow in Milestone 
 
 ## Local JSON backup and restore
 
-- Manual JSON backup/restore is part of v1; it is local-only and does not upload to Supabase or Vercel.
+- Manual JSON backup/restore is part of v1; it is local-only and does not upload to Supabase or any hosting provider.
 - Export creates a versioned JSON file protected with an owner-entered passphrase. Its encrypted payload contains the local ledger, schedules, rates, advances/carry credit, audit history, and owner management tokens needed to manage existing share links. It contains no Supabase project keys or service credentials.
 - Before export, warn that the file contains sensitive household and financial data and must not be shared or committed. Keep backup files out of Git.
 - Import requires the passphrase, validates the envelope and payload schema, and previews the data to be replaced. It restores by replacing the current local dataset only after explicit owner confirmation; it must not silently merge or partially apply data.
