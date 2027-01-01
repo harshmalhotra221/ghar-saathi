@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { connectOfflineStatus } from './offline'
 
 describe('offline service worker registration', () => {
-  it('keeps the worker and its scope inside a GitHub Pages repository path', () => {
+  it('keeps the worker and its scope inside a non-root app path', () => {
     const serviceWorkers = {
       controller: null,
       addEventListener: vi.fn(),

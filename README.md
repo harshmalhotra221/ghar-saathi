@@ -19,21 +19,17 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-## Deploying to GitHub Pages
+## Deploying to Vercel
 
-The public site is `https://harshmalhotra221.github.io/ghar-saathi/`. The Pages workflow builds with the repository subpath and deploys after changes reach `main`.
+Import `harshmalhotra221/ghar-saathi` in Vercel and connect the GitHub repository. Select `milestone-1-skeleton-offline-billing` for a Preview deployment; after the reviewed PR merges, `main` can be the Production branch.
 
-Before the first deployment, open **Settings → Pages → Build and deployment** and choose **GitHub Actions**. Merge the reviewed milestone pull request into `main`; the deployment workflow then builds and publishes `dist`.
+Use the Vite framework preset, `npm run build` as the build command, and `dist` as the output directory. No environment variables are required.
 
-To reproduce the Pages-path build and offline check locally in PowerShell:
+The Vercel deployment uses the root path, so the service worker controls `/`. The offline browser test can be run locally with:
 
 ```powershell
-$env:GH_PAGES = 'true'
 npm.cmd run build
 npm.cmd run test:offline-browser
-Remove-Item Env:GH_PAGES
 ```
 
-The app and service worker use `/ghar-saathi/` as their base and scope when `GH_PAGES` is set.
-
-The app is static and requires no deployment secrets. Household records stay in each browser's IndexedDB; do not add Supabase or hosting credentials to the repository.
+The app is static and requires no deployment secrets. Household records stay in each browser's IndexedDB; do not add Supabase or Vercel credentials to the repository.

@@ -1,8 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-const appBasePath = process.env.GH_PAGES === 'true' ? '/ghar-saathi/' : '/'
-const previewUrl = `http://127.0.0.1:4174${appBasePath}`
+const previewUrl = 'http://127.0.0.1:4174/'
 
 export default defineConfig({
   testDir: './e2e',
