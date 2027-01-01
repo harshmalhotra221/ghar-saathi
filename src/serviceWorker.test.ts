@@ -35,7 +35,7 @@ function createWorkerHarness() {
     addAll: vi.fn(async (urls: string[]) => {
       for (const url of urls) cached.set(keyFor(url), await fetcher(url))
     }),
-    match: vi.fn(async (input: string | StubRequest) => cached.get(keyFor(input))),
+    match: vi.fn(async (input: string | StubRequest, _options?: { ignoreVary?: boolean }) => cached.get(keyFor(input))),
     put: vi.fn(async (input: string | StubRequest, value: StubResponse) => { cached.set(keyFor(input), value) }),
   }
   const cacheStorage = {
@@ -61,6 +61,7 @@ describe('static app service worker', () => {
     let installPromise: Promise<unknown> | undefined
     harness.handlers.get('install')?.({ waitUntil: (promise) => { installPromise = promise } })
     await installPromise
+    expect(harness.cacheStorage.open).toHaveBeenCalledWith('ghar-saathi-static-v2')
 
     expect([...harness.cached.keys()]).toEqual([
       root,
@@ -86,6 +87,13 @@ describe('static app service worker', () => {
       respondWith: (promise) => { reloadResponse = promise },
     })
     expect((await reloadResponse)?.body).toContain('/assets/app.js')
+    expect(harness.cache.match).toHaveBeenLastCalledWith(root, { ignoreVary: true })
+
+    let assetResponse: Promise<StubResponse> | undefined
+    const assetRequest = { url: `${origin}/assets/app.js`, method: 'GET', mode: 'cors' }
+    fetchHandler?.({ request: assetRequest, respondWith: (promise) => { assetResponse = promise } })
+    expect((await assetResponse)?.body).toBe(`asset ${origin}/assets/app.js`)
+    expect(harness.cache.match).toHaveBeenLastCalledWith(assetRequest, { ignoreVary: true })
     expect(harness.fetcher).toHaveBeenCalledTimes(4)
   })
 

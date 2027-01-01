@@ -31,3 +31,7 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+      - name: Install Chromium for offline browser test
+        run: npm run test:browser:install:ci
+      - name: Verify offline reload in production preview
+        run: npm run test:offline-browser

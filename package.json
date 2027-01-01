@@ -9,6 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:browser:install": "playwright install chromium",
+    "test:browser:install:ci": "playwright install --with-deps chromium",
+    "test:offline-browser": "playwright test --config=playwright.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc -b"
   },
@@ -17,6 +20,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",

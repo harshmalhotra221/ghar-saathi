@@ -9,6 +9,8 @@ dist/
 .vercel/
 coverage/
 .vitest/
+playwright-report/
+test-results/
 *.zip
 *.log
 *.sqlite

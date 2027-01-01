@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ghar-saathi-static-v1'
+const CACHE_NAME = 'ghar-saathi-static-v2'
 const SCOPE_URL = new URL('./', self.registration.scope)
 const ASSETS_PATH = new URL('assets/', SCOPE_URL).pathname
 const ICON_PATH = new URL('ghar-saathi.svg', SCOPE_URL).pathname
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME)
     const cacheKey = isAppShell ? SCOPE_URL.href : request
-    const cached = await cache.match(cacheKey)
+    const cached = await cache.match(cacheKey, { ignoreVary: true })
     if (cached) return cached
 
     const response = await fetch(request)
