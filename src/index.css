@@ -32,7 +32,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .brand { display: flex; min-width: 0; align-items: center; gap: 10px; font-size: 17px; font-weight: 750; letter-spacing: -.02em; }
 .brand-mark { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border-radius: 15px; background: #187b56; color: white; font-size: 19px; }
 .top-actions { display: flex; align-items: center; gap: 7px; }
-.offline-pill { display: none; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 999px; background: #e5f2e9; color: #246547; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.offline-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 999px; background: #e5f2e9; color: #246547; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.offline-pill-label { display: none; }
 .dark .offline-pill { background: #1b3c2e; color: #9bd6b4; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #3da76d; }
 .segmented { display: flex; align-items: center; padding: 3px; border: 1px solid #d5e1d8; border-radius: 12px; background: #fff; }
@@ -191,7 +192,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 
 @media (min-width: 620px) {
   .app-frame { padding-right: 26px; padding-left: 26px; }
-  .offline-pill { display: inline-flex; }
+  .offline-pill-label { display: inline; }
   .field-grid { grid-template-columns: 1fr 1fr; }
   .weekday-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .weekday-option { font-size: 13px; }

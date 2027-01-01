@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { createLedgerRepository, type LedgerRepository } from './data/ledgerRepository'
 
 let databaseNumber = 0
+const originalServiceWorkerDescriptor = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker')
 function repositoryFactory() {
   databaseNumber += 1
   const factory = new IDBFactory()
@@ -16,6 +17,15 @@ function repositoryFactory() {
 beforeEach(() => {
   databaseNumber = 0
   localStorage.clear()
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  if (originalServiceWorkerDescriptor) {
+    Object.defineProperty(navigator, 'serviceWorker', originalServiceWorkerDescriptor)
+  } else {
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+  }
 })
 
 describe('Ghar Saathi maid setup', () => {
@@ -37,6 +47,28 @@ describe('Ghar Saathi maid setup', () => {
   it('shows a loading failure instead of claiming the local ledger opened', async () => {
     render(<App today="2027-01-31" repositoryFactory={async () => { throw new Error('not available') }} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not open local records.')
+  })
+
+  it('shows the offline badge only after a service worker controls the page', async () => {
+    vi.stubEnv('PROD', true)
+    let controller: ServiceWorker | null = null
+    const listeners = new Map<string, EventListener>()
+    const serviceWorkers = {
+      get controller() { return controller },
+      register: vi.fn().mockResolvedValue({}),
+      addEventListener: vi.fn((type: string, listener: EventListener) => listeners.set(type, listener)),
+      removeEventListener: vi.fn((type: string) => listeners.delete(type)),
+    } as unknown as ServiceWorkerContainer
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorkers })
+
+    render(<App today="2027-01-31" repositoryFactory={repositoryFactory()} />)
+    await screen.findByRole('heading', { name: 'Set up your maid' })
+    expect(serviceWorkers.register).toHaveBeenCalledWith('/service-worker.js', { scope: '/' })
+    expect(screen.queryByText('Works offline')).not.toBeInTheDocument()
+
+    controller = {} as ServiceWorker
+    listeners.get('controllerchange')?.(new Event('controllerchange'))
+    expect(await screen.findByText('Works offline')).toBeInTheDocument()
   })
 
   it('persists the selected language and theme when the app reloads', async () => {

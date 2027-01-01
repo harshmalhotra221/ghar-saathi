@@ -8,6 +8,7 @@ import {
   type SalaryRateRecord,
 } from './data/ledgerRepository'
 import { message, type Language } from './i18n'
+import { connectOfflineStatus } from './offline'
 import AdvancesScreen from './screens/AdvancesScreen'
 import BillScreen from './screens/BillScreen'
 
@@ -91,6 +92,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   const [notice, setNotice] = useState('')
   const [preferences, setPreferences] = useState<UiPreferences>(readUiPreferences)
   const [preferenceError, setPreferenceError] = useState(false)
+  const [offlineReady, setOfflineReady] = useState(false)
   const { language, dark } = preferences
   const [screen, setScreen] = useState<Screen>('maid')
   const [firstName, setFirstName] = useState('')
@@ -106,6 +108,11 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
 
   const t = (key: Parameters<typeof message>[1]) => message(language, key)
+
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    return connectOfflineStatus(navigator.serviceWorker, setOfflineReady)
+  }, [])
 
   function updatePreferences(next: UiPreferences) {
     if (!writeUiPreferences(next)) {
@@ -400,7 +407,7 @@ function App({ today = localToday(), repositoryFactory = openRepository }: AppPr
         <header className="topbar">
           <div className="brand"><span className="brand-mark" aria-hidden="true">G</span><span>{t('brand')}</span></div>
           <div className="top-actions">
-            <span className="offline-pill"><span className="status-dot" />{t('offline')}</span>
+            {offlineReady && <span className="offline-pill" aria-label={t('offline')}><span className="status-dot" aria-hidden="true" /><span className="offline-pill-label">{t('offline')}</span></span>}
             <div className="segmented" aria-label={t('language')}>
               <button type="button" aria-pressed={language === 'en'} onClick={() => updatePreferences({ ...preferences, language: 'en' })}>EN</button>
               <button type="button" aria-pressed={language === 'hi'} onClick={() => updatePreferences({ ...preferences, language: 'hi' })}>हि</button>
