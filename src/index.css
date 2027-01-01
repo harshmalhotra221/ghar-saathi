@@ -26,8 +26,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
   transition: background-color 150ms ease, color 150ms ease;
 }
 .app-shell.dark { color-scheme: dark; background: #121b19; color: #e4eee9; }
-.app-frame { width: min(100%, 840px); min-height: 100vh; margin: 0 auto; padding: 0 18px 20px; }
-.topbar { position: sticky; z-index: 2; top: 0; display: flex; min-height: 72px; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #dfe8df; background: #f4f7f2ed; backdrop-filter: blur(12px); }
+.app-frame { width: min(100%, 1040px); min-height: 100vh; margin: 0 auto; padding: 0 18px 24px; }
+.topbar { position: sticky; z-index: 2; top: 0; display: flex; min-height: 76px; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #dfe8df; background: #f4f7f2ed; backdrop-filter: blur(12px); }
 .dark .topbar { border-color: #2d3c37; background: #121b19ed; }
 .brand { display: flex; min-width: 0; align-items: center; gap: 10px; font-size: 17px; font-weight: 750; letter-spacing: -.02em; }
 .brand-mark { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border-radius: 15px; background: #187b56; color: white; font-size: 19px; }
@@ -43,12 +43,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .dark .segmented button[aria-pressed="true"] { background: #294b3a; color: #b7f1ce; }
 .icon-button { display: inline-grid; min-width: 44px; min-height: 44px; place-items: center; border: 1px solid #d5e1d8; border-radius: 13px; background: #fff; color: inherit; font-size: 19px; }
 .dark .icon-button { border-color: #35443e; background: #1a2723; }
-.main-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 14px -2px 0; padding: 0 2px 3px; }
-.nav-item { width: 100%; min-height: 44px; padding: 0 4px; border: 1px solid transparent; border-radius: 13px; background: transparent; color: #66776d; font-size: clamp(10px, 3vw, 13px); font-weight: 650; white-space: nowrap; }
+.main-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 14px -2px 0; padding: 0 2px 3px; }
+.nav-item { width: 100%; min-height: 46px; padding: 0 4px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: #66776d; font-size: clamp(10px, 3vw, 13px); font-weight: 650; white-space: nowrap; }
 .dark .nav-item { color: #a1b2a9; }
 .nav-item.selected { border-color: #cfe5d4; background: #e3f1e7; color: #155c3d; }
 .dark .nav-item.selected { border-color: #31513f; background: #1b3b2b; color: #b3e9c5; }
-.main-content { padding: 24px 0 18px; }
+.main-content { width: 100%; max-width: 920px; margin: 0 auto; padding: 28px 0 26px; }
 .eyebrow { margin: 0 0 6px; color: #3a8a63; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .main-content h1 { margin: 0; font-size: clamp(25px, 7vw, 33px); line-height: 1.16; letter-spacing: -.035em; }
 .intro-copy, .quiet-copy { margin: 9px 0 18px; color: #68796f; font-size: 14px; line-height: 1.5; }
@@ -82,7 +82,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .dark .inline-notice.error { color: #ffaaa0; }
 .status-card { max-width: 500px; margin: 20vh auto; padding: 20px; border: 1px solid #dfe8df; border-radius: 18px; background: #fff; text-align: center; }
 .dark .status-card { border-color: #2e3c37; background: #1a2521; }
-.app-footer { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #dfe8df; padding: 17px 0 2px; color: #7b8a81; font-size: 12px; }
+.app-footer { display: flex; max-width: 920px; justify-content: space-between; gap: 12px; margin: 0 auto; border-top: 1px solid #dfe8df; padding: 17px 0 2px; color: #7b8a81; font-size: 12px; }
 .dark .app-footer { border-color: #2d3c37; color: #91a198; }
 .rate-history { margin-top: 18px; }
 .rate-history h2 { margin: 0; font-size: 16px; }
@@ -192,7 +192,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
 .dark .rounding-note { color: #a3b3a9; }
 
 @media (min-width: 620px) {
-  .app-frame { padding-right: 26px; padding-left: 26px; }
+  .app-frame { padding-right: 30px; padding-left: 30px; }
+  .topbar { min-height: 80px; }
   .offline-pill-label { display: inline; }
   .field-grid { grid-template-columns: 1fr 1fr; }
   .weekday-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -201,6 +202,30 @@ button:focus-visible, input:focus-visible { outline: 3px solid #f2aa58; outline-
   .calendar-day { min-height: 61px; }
   .calendar-day-number { font-size: 15px; }
   .calendar-day-status { font-size: 10px; }
+}
+
+@media (min-width: 900px) {
+  .app-frame { padding-right: 40px; padding-left: 40px; }
+  .main-nav { gap: 10px; margin-top: 20px; }
+  .nav-item { min-height: 50px; font-size: 14px; }
+  .main-content { padding-top: 36px; padding-bottom: 32px; }
+  .form-card, .selected-day-card, .content-card, .bill-card { padding: 24px; }
+  .calendar-weekdays, .calendar-grid { width: min(100%, 760px); margin-right: auto; margin-left: auto; }
+  .selected-day-card { max-width: 760px; margin-right: auto; margin-left: auto; }
+  .bulk-action-row { display: flex; justify-content: flex-end; }
+  .bulk-action-row .secondary-button { width: auto; min-width: 220px; }
+  .month-toolbar strong { font-size: 18px; }
+}
+
+@media (max-width: 420px) {
+  .app-frame { padding-right: 14px; padding-left: 14px; }
+  .topbar { min-height: 68px; gap: 6px; }
+  .brand { gap: 8px; font-size: 15px; }
+  .brand-mark { width: 38px; height: 38px; flex-basis: 38px; border-radius: 13px; }
+  .top-actions { gap: 4px; }
+  .main-nav { gap: 3px; }
+  .nav-item { padding-right: 2px; padding-left: 2px; font-size: clamp(10px, 3vw, 12px); }
+  .main-content { padding-top: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
