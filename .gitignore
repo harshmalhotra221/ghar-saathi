@@ -8,6 +8,10 @@ node_modules/
 dist/
 .vercel/
 coverage/
+.vitest/
+playwright-report/
+test-results/
+*.zip
 *.log
 *.sqlite
 *.sqlite3

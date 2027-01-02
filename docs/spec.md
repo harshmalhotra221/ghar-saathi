@@ -1,6 +1,6 @@
 # Ghar Saathi product specification
 
-**Status:** planning baseline, 26 December 2026. No application code has been written.
+**Status:** implementation in progress, updated 31 December 2026. The current product work is Milestone 1 offline maid billing; the voice, Today, backup, and shared statement features remain future milestone work.
 
 ## Product goal
 
@@ -13,14 +13,14 @@ The core promise is **one record both sides can check**.
 - **Owner:** one person in one household, using one phone in v1. The owner configures helpers and rates, marks daily records, reviews bills, shares statements, and resolves disputes.
 - **Helper:** opens a link in a browser with no install and no login. A helper can view only the statement for the link they received, confirm it, or dispute listed days/advances with a note.
 - The local app works offline after its first successful load. Local records and billing do not require an account or network connection. Statement sharing and dispute submission require a network connection.
-- There is no multi-device sync in v1. Supabase stores only data needed for shared statements and their dispute workflow.
+- There is no multi-device sync in v1. Supabase Postgres stores only data needed for shared statements and their dispute workflow. Public access goes through RLS-protected tables and Supabase Edge Functions; there is no separate Node/Express server.
 
 ## V1 scope
 
 ### Included
 
 - Phone-first React, Vite, and Tailwind app with IndexedDB storage, English and simple Hindi, DD/MM/YYYY display, INR, light and dark themes, and large touch targets.
-- Helper profiles using one of two reusable billing types:
+- Helper profiles use one of two reusable billing types, with the maid attendance flow first:
   - **Attendance:** maid and other attendance-based helpers such as a cook.
   - **Quantity:** milk, newspaper, and other quantity-based services.
 - Daily records: present, absent, half day, or a quantity (including an explicit zero/no-delivery record), with an optional owner note and an append-only change history.
@@ -28,10 +28,17 @@ The core promise is **one record both sides can check**.
 - Effective-dated rates, monthly bills, paid-leave allowance, advances, carry-forward credit, and a “Why this amount?” breakdown.
 - A Today screen for expected but unmarked records, one-tap “mark as usual,” open disputes, and completed monthly bills ready for the owner to settle outside the app.
 - A per-helper, per-month shareable statement with a 30-day, revocable link. The helper can confirm individual days and advances or dispute them with a note. Republishing changed rows resets their confirmations.
-- A Hindi statement playback control using browser speech synthesis, with visible Hindi text as a fallback.
+- A Hindi/English shared-statement language toggle with matching text and browser SpeechSynthesis playback (Milestone 3); when the requested voice is missing, keep the selected language's text visible and show a short notice.
 - Manual, passphrase-protected JSON export/import backup for the local ledger and link-management state.
 
-The first setup path should make a maid profile and a milk profile easy to create. The same attendance and quantity types should support a cook or newspaper profile without introducing a new billing algorithm.
+The first setup path is a maid profile. Add the milk/quantity flow in Milestone 1 only after the maid flow is complete and if the remaining time permits. The same attendance and quantity types should support a cook or newspaper profile without introducing a new billing algorithm.
+
+### Milestone sequencing
+
+- By 8 January 2027, Milestone 1 delivers offline maid setup, attendance, billing, and its “Why this amount?” breakdown. Milk/quantity is conditional on completing this path first.
+- From 9–17 January, Milestone 2 delivers shared statements and disputes.
+- From 18–23 January, Milestone 3 delivers bilingual statement text and speech, Today, backup, and the planned test/acceptance work.
+- From 24–26 January, the release work completes the README, Evidence Pack, and challenge submission. The submission deadline is 26 January 2027.
 
 ### Out of scope
 
@@ -99,7 +106,7 @@ The first setup path should make a maid profile and a milk profile easy to creat
 
 ## Local JSON backup and restore
 
-- Manual JSON backup/restore is part of v1; it is local-only and does not upload to Supabase or Vercel.
+- Manual JSON backup/restore is part of v1; it is local-only and does not upload to Supabase or any hosting provider.
 - Export creates a versioned JSON file protected with an owner-entered passphrase. Its encrypted payload contains the local ledger, schedules, rates, advances/carry credit, audit history, and owner management tokens needed to manage existing share links. It contains no Supabase project keys or service credentials.
 - Before export, warn that the file contains sensitive household and financial data and must not be shared or committed. Keep backup files out of Git.
 - Import requires the passphrase, validates the envelope and payload schema, and previews the data to be replaced. It restores by replacing the current local dataset only after explicit owner confirmation; it must not silently merge or partially apply data.
@@ -131,7 +138,7 @@ The first setup path should make a maid profile and a milk profile easy to creat
 ### Billing
 
 - **A7:** For an attendance helper active for only part of a month, the base equals the sum of the effective monthly salary divided by that month's calendar days for each active calendar date. For example, joining on the 16th of a 30-day month contributes 15 active days. Leaving date is included. A wholly inactive month has no bill. The bill breakdown and shared statement show the active date range and active-day proration basis.
-- **A8:** A stable monthly salary produces the configured monthly base across active dates before deductions. An unpaid full absence deducts `monthly salary / calendar days`; an unpaid half day deducts half of that daily amount. A paid absence causes no deduction for the covered portion.
+- **A8:** A stable monthly salary produces the configured monthly base across active dates before deductions. An unpaid full absence deducts `monthly salary / calendar days`; an unpaid half day deducts half of that daily amount. A paid absence causes no deduction for the covered portion. For a ₹6,000 January salary, 3 full absences, 2 days of paid leave, and ₹500 of advances, the final bill is ₹5,306 (₹6,000 − ₹6,000/31 − ₹500, rounded only at the final payable).
 - **A9:** Paid leave defaults to 2 days per calendar month, can be configured, resets at the next calendar month with no rollover, and cannot exceed its configured amount. The app allocates full absences as 1 day and half-day absences as 0.5 in chronological order. The owner can override an allocation; automatic entries are recalculated in date order from the remaining allowance. Any uncovered portion is deducted.
 - **A10:** A mid-month salary change applies the salary effective on each active date divided by that month's calendar days. A mid-month quantity-rate change uses the old rate before the effective date and the new rate on/after it.
 - **A11:** A quantity bill equals the sum of each explicit active-date quantity times the rate effective on that day. A zero entry contributes zero; an unmarked expected active day blocks finalization.
@@ -153,7 +160,7 @@ The first setup path should make a maid profile and a milk profile easy to creat
 ### Usability, language, and privacy
 
 - **A23:** All user-facing primary flows are available in English and simple Hindi. Dates display DD/MM/YYYY and money displays as INR.
-- **A24:** The shared statement contains a visible Hindi text version. On a browser with Hindi speech synthesis available, the play control speaks that text in a Hindi voice. Without an available voice, the text remains visible and audio is clearly unavailable.
+- **A24:** In Milestone 3, a language toggle switches shared-statement text and speech language together between Hindi and English. The play control uses browser SpeechSynthesis only. If the selected language voice is missing or speech is unsupported, the selected language text remains visible and a short notice explains audio is unavailable.
 - **A25:** Both themes are readable, primary controls meet the 44 CSS-pixel touch target, and the main flows work at 320 CSS-pixel width.
 - **A26:** No payments, chat, GPS, face recognition, helper login, or phone-number collection are present. Supabase service credentials and real household data are absent from the Git repository.
 - **A27:** The owner can export a passphrase-protected, versioned JSON backup and restore it after passphrase and schema validation. Import previews the replacement and requires confirmation; a failed or interrupted import leaves the current data intact. The backup includes local owner link-management state but no Supabase keys, and is never uploaded automatically.
@@ -175,12 +182,20 @@ The first setup path should make a maid profile and a milk profile easy to creat
 - Browser storage cleared, unavailable, or full. The UI must not claim a local write was saved when IndexedDB reports an error.
 - Wrong backup passphrase, tampered or unsupported backup version, storage failure during restore, and a backup containing active owner link-management tokens.
 
+## Test plan and milestone gates
+
+- **Milestone 1 first (by 8 January):** add test-first coverage for maid billing: inclusive start/end dates and no active dates; expected-entry completeness; 28/29/30/31-day month proration; automatic paid leave by date, exhausted/fractional allowance and explicit overrides; mid-month salary changes; advances, opening and closing credit; no intermediate rounding and final half-up rounding. Include the ₹6,000 January example in A8. Then implement the calculations in a pure TypeScript module and run its focused tests.
+- **Milestone 1 persistence/UI:** test IndexedDB schema upgrades, transaction success/failure, records surviving reload/offline use, profile and audit history, the add-maid/attendance/advance/month-bill path, and the displayed “Why this amount?” matching the same calculation result. Add milk/quantity tests and UI only if maid flow is complete and time remains.
+- **Milestone 2 (9–17 January):** test statement DTO privacy, helper/owner token permissions, URL-fragment handling, RLS/Edge Function cross-statement isolation, expiry/revocation/retention, independent day and advance confirmations, changed-row reset behavior, dispute retries, and service outage handling.
+- **Milestone 3 (18–23 January):** test English/Hindi text and speech language coupling, missing/unsupported browser voice notice, Today readiness, mark-as-usual and undo, protected backup encrypt/decrypt, wrong passphrase, tampering/unsupported versions, preview, and atomic restore failure. Run phone-width/accessibility, offline, and full acceptance passes.
+- **Release (24–26 January):** run the documented test, lint, and production build commands; verify CI status and release evidence; prepare README and Evidence Pack; record only checks and submissions that actually happened.
+
 ## Remaining risks and implementation checks
 
 1. **Attendance schedule:** the owner configures expected weekdays. The implementation needs a quick way to mark one-off holidays/non-service dates; it must not infer an absence from a blank day.
-2. **Paid-leave remainder:** automatic allocation can partially cover a full absence if only 0.5 leave day remains; the other 0.5 is deducted. Confirm that this fractional treatment is acceptable.
+2. **Paid-leave remainder:** automatic allocation can partially cover a full absence if only 0.5 leave day remains; the other 0.5 is deducted. The owner has accepted this treatment.
 3. **Owner token loss:** an encrypted backup now preserves owner link-management tokens. If both local data and backup are lost, an owner cannot revoke or resolve remotely; the link will expire within 30 days and server data is deleted 30 days after expiry/revocation.
 4. **Remote cleanup window:** data deletion is fixed at 30 days after expiry or revocation, even if a dispute is still open. The owner app must sync disputes locally and surface a cleanup deadline so the owner can resolve them in time.
 5. **Backup passphrase:** JSON backup is passphrase-protected and cannot be recovered by the app. The export/import UX must make the passphrase requirement clear and avoid storing it.
 6. **Forwarded link:** accepted for v1. Anyone with a link can act as that helper until expiry/revocation; first-name-only display, a clear pre-share warning, revocation, and 30-day expiry reduce exposure but do not prove the viewer is the intended helper.
-7. **Hindi speech:** browser voices vary by operating system and may be missing. The text fallback is guaranteed; audio availability cannot be guaranteed on every phone.
+7. **Hindi and English speech:** browser voices vary by operating system and may be missing. The selected-language text fallback and notice are required; audio availability cannot be guaranteed on every phone.

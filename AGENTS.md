@@ -2,15 +2,15 @@
 
 ## Current task boundary
 
-Implementation starts at Milestone 1 (27 December 2026–1 January 2027). Until Milestone 1 begins, make planning/documentation changes only; no app code is part of the current task. The product baseline is in `docs/spec.md`; milestone dates and delivery workflow are in `docs/milestones.md`.
+Implementation is underway in Milestone 1. The current authorized work is the offline maid billing path and its tests, followed by the remaining Milestone 1 work described in `docs/milestones.md`. Do not start quantity billing until the maid flow is complete; quantity may be included in Milestone 1 only if schedule allows. The product baseline is in `docs/spec.md`; dates and delivery workflow are in `docs/milestones.md`.
 
 ## Coding rules for future implementation
 
-- Use React, Vite, Tailwind, IndexedDB, and Vercel as the product stack. Prefer strict TypeScript for billing and data boundaries unless the owner selects JavaScript before scaffolding.
+- Use React, TypeScript, Vite, Tailwind, IndexedDB, and Vercel for the static app. Supabase Postgres, RLS, and Edge Functions are only for shared statements and disputes. Do not add a separate Node or Express backend.
 - Keep billing calculations in a pure domain module separate from UI components and persistence. Use base-10 decimal arithmetic, explicit date-only values, and no browser floating-point shortcuts for money. Keep rounding at the final payable only.
 - Keep IndexedDB access behind a repository layer with versioned schema upgrades. Local ledger features must work offline after first load; cache only static app assets in the service worker.
 - Keep English and Hindi copy in translation dictionaries. Use semantic controls, keyboard support, readable contrast, and 44 CSS-pixel minimum touch targets.
-- Build the first useful path around attendance and quantity helper types. Do not add dues, warranties, payments, chatbot, GPS, face recognition, or multi-device sync without a revised spec.
+- Build the first useful path around the maid attendance flow. Add milk/quantity only after the maid flow is complete and only if Milestone 1 schedule allows. Do not add dues, warranties, payments, chatbot, GPS, face recognition, or multi-device sync without a revised spec.
 - Keep the calculation breakdown derived from the same calculation result used for the bill. Do not duplicate formulas in components or statement rendering.
 - Record corrections and rate changes as history; do not silently overwrite the only record of an earlier value.
 - Include passphrase-protected, versioned JSON export/import in v1. Import must validate and preview before replacing local data; never silently merge or partially restore.
@@ -43,7 +43,7 @@ Implementation starts at Milestone 1 (27 December 2026–1 January 2027). Until 
 ## Privacy and sample data
 
 - Use made-up names and values in fixtures, screenshots, demos, examples, and documentation. Never use real helper or household data in tests, logs, commits, or challenge evidence.
-- Never commit keys, `.env` files, Supabase service credentials, Vercel credentials, or owner/helper tokens. Keep `.env*` ignored, except a placeholder-only `.env.example` if the owner later requests one.
+- Never commit keys, `.env` files, Supabase service credentials, hosting credentials, or owner/helper tokens. Keep `.env*` ignored, except a placeholder-only `.env.example` if the owner later requests one.
 - Treat backup JSON files as sensitive. Protect backup payloads with a passphrase; do not upload them, log them, include them in screenshots, or commit them. The backup can contain owner link-management tokens, so `.gitignore` must exclude the app's backup filename pattern.
 - Never store the backup passphrase. Explain that a lost passphrase makes the backup unrecoverable.
 - Do not store helper phone numbers. Do not include internal owner notes in shared statements.
@@ -54,7 +54,7 @@ Implementation starts at Milestone 1 (27 December 2026–1 January 2027). Until 
 - On Windows, run project commands with `npm.cmd`; do not substitute `npm` or shell-specific aliases.
 - Add GitHub Actions CI during Milestone 1 as soon as the real package scripts exist. Keep the workflow limited to commands declared in `package.json`; verify the same checks locally with `npm.cmd`.
 - Do not add or run tests, builds, or dependency installation during a planning-only task. For implementation tasks, first inspect the actual `package.json` scripts and use the project's existing commands; do not invent script names.
-- When implementation starts at Milestone 1, add tests for billing calculations and edge cases, start/end date proration, automatic and overridden leave, IndexedDB schema/persistence and offline use, JSON backup encrypt/decrypt, wrong passphrase, tampered/unsupported data, atomic restore failure, statement DTO privacy, helper/owner token permissions, URL-fragment handling, RLS/Edge Function cross-statement isolation, expiry/revocation/retention cleanup, independent advance confirmations, republish reset behavior, mark-as-usual/undo, dispute retries, and the Hindi speech fallback.
+- Milestone 1 tests cover billing calculations and edge cases first, including start/end date proration, automatic and overridden leave, rate changes, advances, carry-forward, and final rounding; then IndexedDB schema/persistence and offline use. Later milestone tests cover JSON backup encrypt/decrypt, wrong passphrase, tampered/unsupported data, atomic restore failure, statement DTO privacy, helper/owner token permissions, URL-fragment handling, RLS/Edge Function cross-statement isolation, expiry/revocation/retention cleanup, independent advance confirmations, republish reset behavior, mark-as-usual/undo, dispute retries, and the Hindi speech fallback.
 - Before reporting implementation as complete, run the relevant tests and production build using `npm.cmd`, and report the exact commands/results. Do not claim a test passed if it was not run.
 - For any Supabase security change, verify that an unauthenticated direct table request is denied and that a token for one statement cannot access or mutate another statement.
 
@@ -62,7 +62,7 @@ Implementation starts at Milestone 1 (27 December 2026–1 January 2027). Until 
 
 - Keep commits focused. Use a short conventional subject such as `docs: define helper ledger scope` or `feat: add monthly attendance billing`.
 - Use one milestone branch and one pull request per milestone. Branch from the latest `main` with a descriptive name such as `milestone-1-offline-billing`; request `@codex review` on every PR, address findings, and merge before starting a branch for the next milestone. Do not push milestone work directly to `main`.
-- Deploy the static Vercel skeleton by 1 January 2027 and add CI early in Milestone 1. Do not include deployment secrets in source control.
+- Deploy the static app to Vercel after its milestone PR is reviewed and merged to `main`. Use the Vite build output in `dist` and do not include deployment secrets in source control.
 - Before committing, inspect the staged file list and confirm it contains no `.env`, token, key, generated local database, or real household data.
 - Confirm no JSON backup file is staged; an encrypted backup remains sensitive and must not be committed.
 - Never commit keys, even if a key is described as public. Keep local secrets outside version control.
